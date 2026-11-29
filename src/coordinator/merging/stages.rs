@@ -2836,3 +2836,24 @@ fn the_operator_can_name_the_head_a_later_land_replaced() {
         Some((Some(commit(OLD)), commit(MOVED)))
     );
 }
+
+#[test]
+fn a_move_of_main_at_the_resent_land_still_asks_about_the_kept_head() {
+    let (mut c, claim, reconcile) = two_doubted_heads();
+    c.reconcile_outcome(reconcile.id, &at_main(OLD), NOW + 30_000);
+    let again = c
+        .begin_merge(NOW + 30_000)
+        .expect("the current Land goes out again");
+    assert_eq!(stage_pair(&again), (commit(OLD), commit(MOVED)));
+    let effects = c.merge_outcome(again.id, &MergeOutcome::MainMoved {}, NOW + 30_001);
+    assert_eq!(
+        doubt_notices(&effects),
+        vec![],
+        "the doubt is not ended unasked"
+    );
+    let current = due_reconcile(&mut c, claim);
+    assert_eq!(stage_pair(&current), (commit(OLD), commit(MOVED)));
+    c.reconcile_outcome(current.id, &at_main(HEAD), NOW + 30_002);
+    let kept_head = due_reconcile(&mut c, claim);
+    assert_eq!(stage_pair(&kept_head), (commit(OLD), commit(HEAD)));
+}
