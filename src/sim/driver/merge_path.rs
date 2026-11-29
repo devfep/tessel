@@ -578,6 +578,7 @@ fn is_failure(input: &Input) -> bool {
             | CallAnswer::Trialled { .. }
             | CallAnswer::Head { .. }
             | CallAnswer::Reconciled { .. }
+            | CallAnswer::MainMoved
             | CallAnswer::Refused { .. } => false,
         },
         Input::CallLost { .. } => true,

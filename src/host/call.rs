@@ -95,6 +95,11 @@ pub enum CallAnswer {
     /// the work goes back to `Prepare`; it is neither a refusal, which rejects good work, nor
     /// `Unknown`, which a `Land` would answer again and again.
     CandidateMissing,
+    /// The main the lander found at a `Prepare` is not the main the call pinned: it moved between
+    /// the server's read and the lander's clone. Contention, not an outage. Only a `Prepare` is
+    /// answered so: a `Land` that finds main moved may have pushed before the read-back failed, so
+    /// it stays `Unknown` and the core reconciles. A build that does not know it reads `Unknown`.
+    MainMoved,
     /// A fact about the work, never retried.
     Refused {
         refusal: Refusal,

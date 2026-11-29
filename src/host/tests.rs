@@ -3170,6 +3170,45 @@ fn host_a_refusal_is_a_fact_about_the_work_not_the_service() {
 }
 
 #[test]
+fn host_a_main_that_moved_under_a_prepare_is_contention_not_infrastructure() {
+    let mut kit = kit();
+    let (sock, _, _) = submitted(&mut kit);
+    for moved in 1..crate::merge::MAX_MAIN_MOVED {
+        wake(&mut kit);
+        let prepare = merge_call_out(&kit);
+        assert!(
+            matches!(prepare.request, Request::Prepare { .. }),
+            "{moved}"
+        );
+        kit.reply(prepare.id, CallAnswer::MainMoved);
+        kit.settle();
+        let work = &state(&kit)["claims"]["1"]["work"];
+        assert_eq!(work["moved"], json!(moved), "a move is counted");
+        assert_eq!(
+            infra_failures(&kit, "1"),
+            0,
+            "not an infrastructure failure"
+        );
+    }
+    wake(&mut kit);
+    let last = merge_call_out(&kit);
+    kit.reply(last.id, CallAnswer::MainMoved);
+    kit.settle();
+    assert!(
+        state(&kit)["claims"]["1"]["work"].is_null(),
+        "rejected at the fifth move"
+    );
+    let rejected = kit.received(sock).iter().find_map(|msg| {
+        let ServerMsg::SubmitRejected { reason, .. } = msg else {
+            return None;
+        };
+        Some(reason.clone())
+    });
+    let reason = rejected.expect("the submission is rejected");
+    assert!(reason.contains("contention"), "{reason}");
+}
+
+#[test]
 fn host_a_head_call_waits_30_seconds_and_a_lander_call_its_stages_budget() {
     let mut kit = kit();
     submitted(&mut kit);

@@ -238,6 +238,16 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_main_that_moved_is_contention_at_prepare_and_a_doubt_at_land() {
+        let moved = || MergeOutcome::MainMoved {
+            expected: sha('a'),
+            actual: sha('b'),
+        };
+        assert_eq!(prepare_answer("r", moved()), CallAnswer::MainMoved);
+        assert_eq!(land_answer("r", moved()), CallAnswer::Unknown);
+    }
+
     fn git_output() -> GitOutput {
         GitOutput {
             exit_code: Some(128),

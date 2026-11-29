@@ -730,6 +730,7 @@ fn moves_main(answer: &CallAnswer) -> bool {
         | CallAnswer::Head { .. }
         | CallAnswer::Reconciled { .. }
         | CallAnswer::CandidateMissing
+        | CallAnswer::MainMoved
         | CallAnswer::Refused { .. }
         | CallAnswer::Unknown => false,
     }

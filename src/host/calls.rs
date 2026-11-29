@@ -167,6 +167,7 @@ pub fn merge_outcome_of(request: &Request, answer: &CallAnswer) -> MergeOutcome 
             | CallAnswer::Head { .. }
             | CallAnswer::Reconciled { .. }
             | CallAnswer::CandidateMissing
+            | CallAnswer::MainMoved
             | CallAnswer::Refused { .. }
             | CallAnswer::Unknown,
         )
@@ -177,6 +178,7 @@ pub fn merge_outcome_of(request: &Request, answer: &CallAnswer) -> MergeOutcome 
             | CallAnswer::Trialled { .. }
             | CallAnswer::Head { .. }
             | CallAnswer::Reconciled { .. }
+            | CallAnswer::MainMoved
             | CallAnswer::Refused { .. }
             | CallAnswer::Unknown,
         )
@@ -187,6 +189,7 @@ pub fn merge_outcome_of(request: &Request, answer: &CallAnswer) -> MergeOutcome 
             | CallAnswer::Trialled { .. }
             | CallAnswer::Head { .. }
             | CallAnswer::Reconciled { .. }
+            | CallAnswer::MainMoved
             | CallAnswer::Refused { .. }
             | CallAnswer::Unknown,
         )
@@ -199,6 +202,7 @@ pub fn merge_outcome_of(request: &Request, answer: &CallAnswer) -> MergeOutcome 
             | CallAnswer::Head { .. }
             | CallAnswer::Reconciled { .. }
             | CallAnswer::CandidateMissing
+            | CallAnswer::MainMoved
             | CallAnswer::Refused { .. }
             | CallAnswer::Unknown,
         ) => MergeOutcome::ServiceUnavailable,
@@ -243,6 +247,7 @@ pub fn trial_report_of(answer: &CallAnswer) -> TrialReport {
         | CallAnswer::Head { .. }
         | CallAnswer::Reconciled { .. }
         | CallAnswer::CandidateMissing
+        | CallAnswer::MainMoved
         | CallAnswer::Unknown => TrialReport::stopped(TrialOutcome::ServiceUnavailable),
     }
 }
@@ -276,6 +281,7 @@ pub fn reconciliation_of(answer: &CallAnswer) -> Reconciliation {
         | CallAnswer::Trialled { .. }
         | CallAnswer::Head { .. }
         | CallAnswer::CandidateMissing
+        | CallAnswer::MainMoved
         | CallAnswer::Refused { .. }
         | CallAnswer::Unknown => Reconciliation::Unknown,
     }
@@ -291,6 +297,7 @@ pub fn head_of(answer: &CallAnswer) -> Option<CommitId> {
         | CallAnswer::Trialled { .. }
         | CallAnswer::Reconciled { .. }
         | CallAnswer::CandidateMissing
+        | CallAnswer::MainMoved
         | CallAnswer::Refused { .. }
         | CallAnswer::Unknown => None,
     }
@@ -325,7 +332,8 @@ fn head_failure_cause(answer: &CallAnswer) -> String {
         | CallAnswer::Landed { .. }
         | CallAnswer::Trialled { .. }
         | CallAnswer::Reconciled { .. }
-        | CallAnswer::CandidateMissing => "no head in the answer".to_string(),
+        | CallAnswer::CandidateMissing
+        | CallAnswer::MainMoved => "no head in the answer".to_string(),
     }
 }
 
