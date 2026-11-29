@@ -16,28 +16,32 @@ all equal, then by the lander onto `37fd73a`; all four notes copied): at the `La
 `Prepare` stage any `Prepared` on another base, now reconcile the doubted pair before the doubt
 ends; a `NotLanded` with main elsewhere on that route now counts one move toward `MAX_MAIN_MOVED`.
 Its vote (`~/tessel-orch-notes/2026-11-29/vote-land-moved-doubted-head/`): 3 "Yes with should-fixes"
-on `f378c79`, all three finding it inside the CORE-LATE-LAND decision; fix pass 1 pinned the move
-count and the reconcile onto the doubted head; re-check 3-0 "Yes" on `1be2720`. In a 300-seed sweep
-the Prepare-stage case fired 24 times at one extra reconcile each, with no loss of throughput and no
-`MAX_MAIN_MOVED` rejection; the Land-stage case never fired (row SIM-LAND-DOUBTED-OTHER-HEAD).
-GIT-VERSION-IN-DOUBT at 11:23:19 UTC as `7ae2fd8`..`8282d2a` (claim 253, lane B; a fast-forward of
-eight commits the lane had rebased onto `6cc1089`; all eight notes kept): the lander's git floor is
-2.34, its version is re-checked at each `Prepare` (a git below the floor is an infrastructure
-failure there), and `tessel-server` logs it at start (INFO `the lander's git`) and a change at WARN
-(`git version changed`, from `Landing::prepare`). Its vote (`vote-git-version-in-doubt/`) went 3-0
-"No (must-fix)" on `965e37d`: `tessel-server` calls the lander's `prepare` (imported as
-`merge_prepare`), so the change report had no caller; correction #150 (merged as `37fd73a`) took the
-false claim out of the record. Fix pass 1 wired the WARN; re-check 3-0 "Yes" on `3941a93`; the
-refusal text (voter 3's should-fix) in `8282d2a` was read by the orchestrator. `docs/dogfood.md` and
-`docs/local-setup.md` now give the git requirement, in this record's pull request. The cargo lock's
-"held with no owner file for Ns" warnings (seen at 345 s and 465 s) were the helper's own miscount:
-it counted the waiter's whole wait, so one poll that caught a holder dropping the lock read as a
-long ownerless hold; `~/tessel-orch-notes/lib/cargo-lock.sh` now counts only polls in a row with no
-owner file, and no old-style holder was found. On `6cc1089` CI and the Adapter suite passed; CI on
-`8282d2a` was running at 11:25 UTC. In flight: LAND-DOUBTED-HEADS-KEPT (lane A, its branch cut at
-10:18 UTC from `6cc1089`; a vote follows) and NOTE-FIELDS-ONE-LINE (lane B, its branch cut at 11:23
-UTC from `8282d2a`; an Opus review follows). Claim 256 (the orchestrator's, `docs/ROADMAP.md`,
-`docs/dogfood.md` and `docs/local-setup.md`) covers this record and is released after its merge.
+on `f378c79`, all three finding it inside the CORE-LATE-LAND decision (VOTE-1 ~15, VOTE-2 ~41,
+VOTE-3 ~23); fix pass 1 pinned the move count and the reconcile onto the doubted head; re-check 3-0
+"Yes" on `1be2720`. In a 300-seed sweep the Prepare-stage case fired 24 times, each costing one
+reconcile and a fresh `Prepare` (two extra lander calls), with no loss of throughput; moves counted
+rose 12% (216 to 242), and none reached a `MAX_MAIN_MOVED` rejection; the Land-stage case never
+fired (row SIM-LAND-DOUBTED-OTHER-HEAD). GIT-VERSION-IN-DOUBT at 11:23:19 UTC as
+`7ae2fd8`..`8282d2a` (claim 253, lane B; a fast-forward of eight commits the lane had rebased onto
+`6cc1089`; all eight notes kept): the lander's git floor is 2.34, its version is re-checked at each
+`Prepare` (a git below the floor is an infrastructure failure there), and `tessel-server` logs it at
+start (INFO `the lander's git`) and a change at WARN (`git version changed`, from
+`Landing::prepare`). Its vote (`vote-git-version-in-doubt/`) went 3-0 "No (must-fix)" on `965e37d`:
+`tessel-server` calls the lander's `prepare` (imported as `merge_prepare`), so the change report had
+no caller; correction #150 (merged as `37fd73a`) took the false claim out of the record. Fix pass 1
+wired the WARN; re-check 3-0 "Yes" on `3941a93`; the refusal text (voter 3's should-fix) in
+`8282d2a` was read by the orchestrator. `docs/dogfood.md` and `docs/local-setup.md` now give the git
+requirement, in this record's pull request. The cargo lock's "held with no owner file for Ns"
+warnings (345 s and 465 s, as two voters reported them to the orchestrator) were, by the
+orchestrator's reading of the helper, its own miscount: it counted the waiter's whole wait, so one
+poll that caught a holder dropping the lock read as a long ownerless hold;
+`~/tessel-orch-notes/lib/cargo-lock.sh` now counts only polls in a row with no owner file, and the
+orchestrator found no script in use that takes the lock with a bare `mkdir`. On `6cc1089` CI and the
+Adapter suite passed; CI on `8282d2a` was running at 11:25 UTC. In flight: LAND-DOUBTED-HEADS-KEPT
+(lane A, its branch cut at 10:18 UTC from `6cc1089`; a vote follows) and NOTE-FIELDS-ONE-LINE (lane
+B, its branch cut at 11:23 UTC from `8282d2a`; an Opus review follows). Claim 256 (the
+orchestrator's, `docs/ROADMAP.md`, `docs/dogfood.md` and `docs/local-setup.md`) covers this record
+and is released after its merge.
 **Earlier (29 November 09:08 UTC):** Main and the coordinator's head at `b2e0af6`. One landing
 through the server since the 08:13 record: DAEMON-INTENT-UPDATE at 09:05:16 UTC as
 `0b6a12f`..`b2e0af6` (claim 249, lane B; held for signature changes and approved by the orchestrator
