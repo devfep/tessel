@@ -13,7 +13,7 @@ use tessel_lander::candidate::{land_candidate, read_candidate};
 use tessel_lander::git::MergeSources;
 use tessel_lander::merge::{MergeContext, MergePorts, PushUpdate};
 use tessel_lander::outcome::PackageStep;
-use tessel_lander::run::SystemRunner;
+use tessel_lander::run::{GitOutput, SystemRunner};
 use tessel_lander::types::Sha;
 use tessel_lander::workspace::{fetch_candidate_tree, CandidateTreeOutcome, CloneError};
 
@@ -40,9 +40,7 @@ impl Inner {
             {
                 Ok(CandidateTreeOutcome::Fetched(tree)) => tree,
                 Ok(CandidateTreeOutcome::Failed(output)) => {
-                    let note = quote(&output.stderr, MAX_LOGGED_CHARS);
-                    let exit = output.describe_exit();
-                    tracing::warn!(repo, exit, note, "the candidate was not fetched");
+                    log_fetch_failure(&repo, &output);
                     return CallAnswer::Unknown;
                 }
                 Err(CloneError::TestTreeNotAtHead { .. }) => return missing(&repo, &head),
@@ -139,4 +137,62 @@ pub(super) fn unfinished(repo: &str, what: &str, error: &dyn std::fmt::Display) 
         "the call did not finish; the core retries a Prepare or Test and reconciles a Land"
     );
     CallAnswer::Unknown
+}
+
+fn log_fetch_failure(repo: &str, output: &GitOutput) {
+    let note = quote(&output.stderr, MAX_LOGGED_CHARS);
+    let exit = output.describe_exit();
+    tracing::warn!(repo, exit, note, "the candidate was not fetched");
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+    use std::sync::{Arc, Mutex, PoisonError};
+
+    use super::super::answer::real_output;
+    use super::*;
+
+    #[derive(Clone, Default)]
+    struct Sink(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for Sink {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    fn logged(output: &GitOutput) -> String {
+        let sink = Sink::default();
+        let writer = sink.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+        tracing::subscriber::with_default(subscriber, || log_fetch_failure("acme/demo", output));
+        let bytes = sink
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        String::from_utf8(bytes).unwrap()
+    }
+
+    #[test]
+    fn a_fetch_that_a_signal_ended_is_logged_with_the_signal() {
+        let line = logged(&real_output("echo trouble >&2; kill -9 $$"));
+        assert!(line.contains("the candidate was not fetched"), "{line}");
+        assert!(line.contains("killed by signal 9"), "{line}");
+        assert!(line.contains("trouble"), "{line}");
+        let line = logged(&real_output("exit 4"));
+        assert!(line.contains("exit code 4"), "{line}");
+    }
 }

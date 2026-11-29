@@ -204,6 +204,18 @@ pub fn trial_answer(report: &TrialReport) -> CallAnswer {
     }
 }
 
+/// A real git command's output: a shell running `script`, for tests of how its end is reported.
+#[cfg(test)]
+pub(super) fn real_output(script: &str) -> GitOutput {
+    let command = tessel_lander::git::GitCommand {
+        argv: ["/bin/sh", "-c", script].map(Into::into).to_vec(),
+        dir: std::env::temp_dir(),
+        env: std::collections::BTreeMap::new(),
+        timeout: std::time::Duration::from_secs(30),
+    };
+    tessel_lander::run::run(&command).unwrap()
+}
+
 #[cfg(test)]
 mod tests {
     use tessel_lander::outcome::StepOutcome;
@@ -233,16 +245,6 @@ mod tests {
             stdout: String::new(),
             stderr: "fatal".to_string(),
         }
-    }
-
-    fn real_output(script: &str) -> GitOutput {
-        let command = tessel_lander::git::GitCommand {
-            argv: ["/bin/sh", "-c", script].map(Into::into).to_vec(),
-            dir: std::env::temp_dir(),
-            env: std::collections::BTreeMap::new(),
-            timeout: std::time::Duration::from_secs(30),
-        };
-        tessel_lander::run::run(&command).unwrap()
     }
 
     #[test]
