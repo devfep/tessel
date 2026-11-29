@@ -2851,6 +2851,8 @@ fn a_move_of_main_at_the_resent_land_still_asks_about_the_kept_head() {
         vec![],
         "the doubt is not ended unasked"
     );
+    assert!(work(&c, claim).in_doubt);
+    assert_eq!(kept(&c, claim), vec![(commit(OLD), commit(HEAD))]);
     let current = due_reconcile(&mut c, claim);
     assert_eq!(stage_pair(&current), (commit(OLD), commit(MOVED)));
     c.reconcile_outcome(current.id, &at_main(HEAD), NOW + 30_002);
