@@ -2463,8 +2463,9 @@ Lane B:
   `MAX_MAIN_MOVED` rejects (by VOTE-1's bound probe); a forgotten late head reaches that path, so
   while this row is open it can end in that rejection. Done: a unit test with two doubted heads, the
   earlier one landing late, answers `Landed` and fails without the change.
-- [ ] **KEPT-HEADS-CAP-WARN** — S, `src/host` (sensitive: a vote); from LAND-DOUBTED-HEADS-KEPT's
-  votes (29 November, VOTE-1, VOTE-2 and VOTE-3 in
+- [ ] **KEPT-HEADS-CAP-WARN** — S, `src/coordinator` (the cap's wait, `prepared` in `merging.rs`)
+  and `src/host` (the doubt line), both sensitive: a vote; from LAND-DOUBTED-HEADS-KEPT's votes (29
+  November, VOTE-1, VOTE-2 and VOTE-3 in
   `~/tessel-orch-notes/2026-11-29/vote-land-doubted-heads-kept/`). In that row's build a doubted
   claim keeps at most four earlier heads (`earlier_lands`); a `Prepare` of a fifth head waits, and
   while main stays at the base the claim loops `Prepare`, backoff, `Prepare` and holds the merge
@@ -2527,7 +2528,7 @@ Lane B:
   sent straight to `Land`, the cap's wait) all counted 0 in a 300-seed sweep, because the
   simulator's lander never makes a second head at one base; the same traffic should make one (a
   `Land` in doubt, then a new head on the same base), and the sweep should reach those sites.
-- [x] **NOTE-FIELDS-ONE-LINE** (`8282d2a`..`982f0ab`, landed by the server 29 November; Opus
+- [x] **NOTE-FIELDS-ONE-LINE** (`35790d5`..`982f0ab`, landed by the server 29 November; Opus
   REVIEW-1 "Yes"; `~/tessel-orch-notes/2026-11-29/lane-b/note-fields-one-line/`; as built: each
   `--assume`, `--rejected` and `--evidence` entry is cut to 500 characters, marked `...[cut]` when
   cut, then escaped to one line; several flags stay entries joined with `; `; its nits are
