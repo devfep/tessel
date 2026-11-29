@@ -258,6 +258,11 @@ binaries, upgrade as below first.
   next write, so a later roll forward finds a doubt with no pair. Check the stored state first: the
   claim query under "Nothing in flight", with `'\$.work.doubted_land' is not null` in place of
   `'\$.work.in_doubt' = 1`, prints nothing.
+  Rolling back past the commit that adds `earlier_lands` to a submission (LAND-DOUBTED-HEADS-KEPT)
+  needs no claim with kept heads: the old build keeps the claim in doubt with its current pair and
+  drops the kept heads on its next write, so a late `Land` of a kept head is no longer recognised.
+  Check the stored state first: the same claim query with `'\$.work.earlier_lands' is not null` in
+  place of `'\$.work.in_doubt' = 1` prints nothing.
   Rolling back past the commit that adds `trials_await_head` to a race (CORE-HEAD-ADOPTED) needs
   no race in `Judging` with that flag set: the old build drops the flag and leaves the race
   without trials for good, holding its scopes. Check the stored state first, with the store read
@@ -544,11 +549,12 @@ that as unknown, so with it this one does not happen). While a doubt holds the m
 reads no head and verifies no race: they wait for it.
 
 To find the claim without the submitter, read `server.log` (`/var/log/tessel-server.log` after the
-[move to the service accounts](#moving-to-the-service-accounts)): each `Land` or `Reconcile`
-that leaves a doubt logs `the landing of claim N is in doubt since <epoch ms>`, names the `base`
-the `Land` leased and the `head` it journaled, and gives the command, with `--tenant` and `--repo`.
-The lander rebases, so the submitter's fork commit is never on main by its sha; the commit to look
-for is that journaled `head`.
+[move to the service accounts](#moving-to-the-service-accounts)): each `Land` or `Reconcile` that
+leaves a doubt logs `the landing of claim N is in doubt since <epoch ms>`, names the `base` the
+`Land` leased and the `head` it journaled, and gives the command, with `--tenant` and `--repo`. The
+lander rebases, so the submitter's fork commit is never on main by its sha; the commit to look for
+is that journaled `head`, and any kept earlier heads (LAND-DOUBTED-HEADS-KEPT; the log line does not
+name them yet, the query in step 1 below does).
 
 To settle it by hand, with the server stopped. Stop it and wait until it has exited:
 
@@ -574,7 +580,9 @@ Then:
              json_extract(json, '\$.merge_in_flight.stage.head'), \
              json_extract(json, '\$.merge_in_flight.stage.base'), \
              json_extract(json, '\$.claims.' || json_extract(json, '\$.merge_in_flight.claim') \
-                                 || '.work.doubted_land') \
+                                 || '.work.doubted_land'), \
+             json_extract(json, '\$.claims.' || json_extract(json, '\$.merge_in_flight.claim') \
+                                 || '.work.earlier_lands') \
       from kv where key = 'core'"
    ```
 
@@ -588,16 +596,18 @@ Then:
              json_extract(json, '\$.merge_in_flight.stage.head'), \
              json_extract(json, '\$.merge_in_flight.stage.base'), \
              json_extract(json, '\$.claims.' || json_extract(json, '\$.merge_in_flight.claim') \
-                                 || '.work.doubted_land') \
+                                 || '.work.doubted_land'), \
+             json_extract(json, '\$.claims.' || json_extract(json, '\$.merge_in_flight.claim') \
+                                 || '.work.earlier_lands') \
       from kv where key = 'core'"
    ```
 
    The claim must be the one you mean. At stage `land` or `reconcile` the third and fourth columns
    are the head and base. At `prepare` they are empty; at `test` they are the `Test`'s own head and
    base, which can differ from the pair the doubt is about. At `prepare` and `test` (a doubt that
-   went round again) the head and base of the `Land` the doubt is about are the last column,
-   `["<base>","<head>"]`; use that pair, not the third and fourth columns. `admin resolve` refuses
-   a claim with no such pair (see the last point below).
+   went round again) the head and base of the `Land` the doubt is about are the fifth column,
+   `["<base>","<head>"]`; use that pair, not the third and fourth columns. `admin resolve` refuses a
+   claim with no such pair (see the last point below).
 
    The store is in WAL mode. `tessel-server` has no signal handler, so both stops above (`kill`
    and `launchctl bootout`) leave the `-wal` and `-shm` files, and a read-only open works. Any
@@ -611,6 +621,9 @@ Then:
    `git fetch origin main`, then `git merge-base --is-ancestor <head> origin/main`. Exit 0 means
    the head is on main. Exit 1 means it is not. Exit 128 means the checkout does not know the
    commit: fetch again, or answer `--not-landed`.
+   The last column of step 1 lists the kept earlier heads (LAND-DOUBTED-HEADS-KEPT), empty when
+   there are none: check each of them the same way. Every pair leased the same base, so at most one
+   head is on main.
 3. Run, with that claim number, as the user that owns the store (`_tessel` after the
    [move to the service accounts](#moving-to-the-service-accounts); the lock and the write need
    it):
@@ -635,23 +648,31 @@ run steps 1 and 3 under `/usr/bin/sudo -u _tessel`. Start it again with
 `/usr/bin/sudo /bin/launchctl bootstrap system /Library/LaunchDaemons/dev.tessel.server.plist`,
 and read `/var/log/tessel-server.log`.
 
-`--landed <head>` merges the claim from the base its `Land` leased, and is refused unless `<head>`
-is exactly the head the `Land` journaled; `admin resolve` prints the claim's base and head either
-way. Use it only when step 2 exits 0. `--not-landed` takes no head and is safe whatever main is,
-so use it when unsure or when step 2 exits 1 or 128: it sends the claim back to `Prepare`, which
-answers `already_merged` if the work is on main after all. Both refuse while a server holds the
-store, and when the claim has no `Land` in flight. Then start the server. The answer is the one a
-`Reconcile` would have given: the core still applies its own rules. After `--landed`, the lane's
-daemon finds the landing in the repository's event log at its next connection and reports `claim N
-is gone from the coordinator; forgot it`, not a `merged` notice. The daemon
-copies the submission's notes to the landed commit once it reconnects and has fetched the landed
-commits; check with `git notes show <landed commit>`, and copy them by hand only if none is there
-(`git notes add`, in `CLAUDE.md`). A lane that was waiting (`--wait`) behind the settled claim
-was told, when the server stopped, that its queued wait was withdrawn;
-`--landed` may have granted that wait, and the daemon then adopts the claim and says so in its
-inbox. Use that claim, or `tessel release` it. A lane whose own claim request was still
-on the way when the connection dropped is answered by that request's reply for the same claim,
-not by an adopted one.
+`--landed <head>` merges the claim from the base that head's `Land` leased, and is refused unless
+`<head>` is the head the `Land` journaled or one of the kept earlier heads (the refusal lists them);
+`admin resolve` prints the claim's base and head either way. Use it only when step 2 exits 0 for
+that head. `--not-landed` takes no head and is safe whatever main is, so use it when unsure or when
+step 2 exits 1 or 128 for every head: it drops the journaled head. If kept heads remain, the claim
+stays in doubt, `admin resolve` says so and prints `heads_left`, and the server's start asks about
+the next one; answer again to drop it (at most five answers in all). With none left it sends the
+claim back to `Prepare`, which answers `already_merged` if the work is on main after all. Both
+refuse while a server holds the store, and when the claim has no `Land` in flight. Then start the
+server. The answer is the one a `Reconcile` would have given: the core still applies its own rules.
+After `--landed`, the lane's daemon finds the landing in the repository's event log at its next
+connection and reports `claim N is gone from the coordinator; forgot it`, not a `merged` notice. The
+daemon copies the submission's notes to the landed commit once it reconnects and has fetched the
+landed commits; check with `git notes show <landed commit>`, and copy them by hand only if none is
+there (`git notes add`, in `CLAUDE.md`). A lane that was waiting (`--wait`) behind the settled claim
+was told, when the server stopped, that its queued wait was withdrawn; `--landed` may have granted
+that wait, and the daemon then adopts the claim and says so in its inbox. Use that claim, or `tessel
+release` it. A lane whose own claim request was still on the way when the connection dropped is
+answered by that request's reply for the same claim, not by an adopted one.
+
+A claim in doubt keeps at most four earlier heads. A `Prepare` of a sixth head (a fifth earlier one)
+waits, and while main stays at the base the claim goes round `Prepare` and its backoff and holds the
+merge queue, with no log line yet (KEPT-HEADS-CAP-WARN in `docs/ROADMAP.md`). A claim whose
+`Prepare` keeps waiting while it is in doubt needs an operator: read its kept heads with the query
+in step 1, check each as in step 2, and answer with `admin resolve`.
 
 `--landed` also releases the closed races that waited for the head. Their trials are queued and
 run once the server is started, so the entrants hear the result then if they are connected. One that
