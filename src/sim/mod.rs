@@ -33,6 +33,11 @@ pub const DEFAULT_SEEDS: u64 = 20;
 /// Steps of traffic per seed.
 pub const STEPS: usize = 120;
 
+/// How many more times, at most, a run whose git changes lets the clock jump to the next wake after
+/// its traffic ends, so that a doubt it left (a kept head that lands late, a work copied twice)
+/// plays out where the checkers can see it. The other seeds end where their traffic does.
+pub const DRAIN_STEPS: usize = 80;
+
 /// The environment variable that overrides the number of seeds.
 pub const SEEDS_VAR: &str = "TESSEL_SIM_SEEDS";
 
@@ -150,6 +155,20 @@ pub fn run_seed(seed: u64, variant: Variant, enabled: &[Checker]) -> Run {
         kept.observe(&sim);
         if !violations.is_empty() {
             break;
+        }
+    }
+    if violations.is_empty() && lander::git_change_mode(seed) {
+        for _ in 0..DRAIN_STEPS {
+            if sim.wake().is_none() {
+                break;
+            }
+            sim.jump_to_wake();
+            sim.quiet();
+            violations.extend(check::run(&sim, enabled));
+            kept.observe(&sim);
+            if !violations.is_empty() {
+                break;
+            }
         }
     }
     Run {

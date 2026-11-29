@@ -191,6 +191,10 @@ pub struct Lander {
     /// The fork commit each head was made from, kept when the candidate ref is lost.
     head_fork: BTreeMap<String, String>,
     landed_forks: BTreeSet<String>,
+    /// How many times the git had changed when each head was made, and when each landed fork
+    /// commit's head was.
+    head_generation: BTreeMap<String, u32>,
+    landed_at_generation: BTreeMap<String, u32>,
     /// Calls cut off before they could finish, by fork commit: what an infrastructure failure
     /// the core counts against that submission is made of.
     cutoffs: BTreeMap<String, u32>,
@@ -251,6 +255,8 @@ impl Lander {
             candidates: BTreeMap::new(),
             head_fork: BTreeMap::new(),
             landed_forks: BTreeSet::new(),
+            head_generation: BTreeMap::new(),
+            landed_at_generation: BTreeMap::new(),
             cutoffs: BTreeMap::new(),
             chaos: None,
             issued_at: BTreeMap::new(),
@@ -577,7 +583,7 @@ impl Lander {
     /// Rebase the fork commit onto main and keep the head. Nothing lands. A fork commit that is
     /// already on main has nothing left to add: the head is main.
     fn prepare(&mut self, fork: &str) -> CallAnswer {
-        if self.landed_forks.contains(fork) {
+        if self.landed_forks.contains(fork) && !self.git_changed_since_landing(fork) {
             let main = CommitId(self.main.clone());
             return CallAnswer::Prepared {
                 base: main.clone(),
@@ -585,6 +591,8 @@ impl Lander {
             };
         }
         let head = candidate_head(&self.git_key(fork), &self.main);
+        let generation = self.chaos.as_ref().map_or(0, |chaos| chaos.generation);
+        self.head_generation.insert(head.clone(), generation);
         self.head_fork.insert(head.clone(), fork.to_string());
         self.candidates.insert(
             head.clone(),
@@ -597,6 +605,17 @@ impl Lander {
             base: CommitId(self.main.clone()),
             head: CommitId(head),
         }
+    }
+
+    /// The git is not the one that made the head that landed `fork`. The lander's rebase skips a commit only when
+    /// its patch is on main, and compares nothing with a head another git made, so a `Prepare` of
+    /// the fork onto the main that landing made is not empty: it makes a second copy of the work,
+    /// and landing that copy is a double landing (LAND-DOUBTED-HEADS-KEPT's design review).
+    fn git_changed_since_landing(&self, fork: &str) -> bool {
+        let Some(chaos) = self.chaos.as_ref() else {
+            return false;
+        };
+        chaos.git_changes && self.landed_at_generation.get(fork) != Some(&chaos.generation)
     }
 
     /// What the head of `fork` is made from: the fork commit, and how many times the git has
@@ -698,6 +717,8 @@ impl Lander {
         let parent = candidate.base.clone();
         self.main = head.to_string();
         self.landed_forks.insert(fork.clone());
+        let generation = self.head_generation.get(head).copied().unwrap_or(0);
+        self.landed_at_generation.insert(fork.clone(), generation);
         self.history.push(Landing {
             head: head.to_string(),
             parent,
@@ -1260,6 +1281,43 @@ mod tests {
             }
         );
         assert!(lander.on_main(&head), "the late copy lands its head");
+    }
+
+    #[test]
+    fn work_another_git_landed_is_copied_by_the_next_prepare_and_the_same_git_finds_it_landed() {
+        let seed = (0..30)
+            .find(|seed| git_change_mode(*seed))
+            .expect("a git-change seed");
+        let mut lander = Lander::new().with_faults(seed);
+        let (base, head) = prepared_head(&mut lander, "fork");
+        assert_eq!(
+            lander.execute(&call(2, land(&base, &head))),
+            CallAnswer::Landed {
+                head: CommitId(head.clone())
+            }
+        );
+        let CallAnswer::Prepared {
+            base: main,
+            head: same,
+        } = lander.execute(&call(3, prepare("fork")))
+        else {
+            unreachable!("a prepare is answered Prepared")
+        };
+        assert_eq!(
+            main, same,
+            "the git that made the head finds the work on main"
+        );
+
+        lander.chaos.as_mut().expect("chaos").generation += 1;
+        let CallAnswer::Prepared {
+            base: main,
+            head: copy,
+        } = lander.execute(&call(4, prepare("fork")))
+        else {
+            unreachable!("a prepare is answered Prepared")
+        };
+        assert_ne!(main, copy, "another git copies the work again");
+        assert_eq!(lander.head_generation.get(&copy.0), Some(&1));
     }
 
     #[test]
