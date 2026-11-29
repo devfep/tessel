@@ -828,8 +828,10 @@ commits use his GitHub noreply address.
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); DAEMON-INTENT-UPDATE (lane B,
-running) and LAND-MOVED-DOUBTED-HEAD (lane A, building; merge path: a vote), then
-LAND-DOUBTED-HEADS-KEPT's design and GIT-VERSION-IN-DOUBT (lane A; merge path: votes);
+running) and LAND-MOVED-DOUBTED-HEAD (lane A, building; merge path: a vote),
+LAND-DOUBTED-HEADS-KEPT's design (running since 08:14 UTC, read only,
+`~/tessel-orch-notes/2026-11-29/design-land-doubted-heads-kept/`; it says whether the stored field
+needs Felix's rule (d) call), then GIT-VERSION-IN-DOUBT (lane A; merge path: a vote);
 LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote
 question); TESSEL-ON-PATH with the dogfood upgrade; CLAIM-LEASE-LAPSE's code on Felix's decision;
 the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then
