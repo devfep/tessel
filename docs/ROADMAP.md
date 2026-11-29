@@ -7,14 +7,14 @@ are in git history (`78bcb9a` and earlier).
 
 ## STATE (rewritten at every dispatch, verdict, merge and close)
 
-**As of:** 2026-11-29 07:35 UTC. Main and the coordinator's head at `8813902`. One landing through
-the server since the 05:25 record, held for sensitive paths and approved by the orchestrator on its
-vote: LANDER-SIGNAL-ALL-SITES at 07:15 UTC as `3db82cf`..`8813902` (claim 244, lane B; six commits
-rebased by the lane onto `2669bdd` as `6d139fb`, range-diff all equal, then by the lander onto
-`5a8af15`; the daemon copied all six notes). Every merge-path report of a git killed by a signal now
-names the signal through one helper, `describe_exit` in `tessel-lander/src/run.rs` ("exit code N",
-"killed by signal N", or "ended without an exit code"), and so does the `ps` check of
-`tessel-server/src/landing/sudo.rs`; an exit code now reads "exit code 3" where it read "exit
+**As of:** 2026-11-29 07:45 UTC. Main and the coordinator's head at `bf153e6`. Two landings through
+the server since the 05:25 record. The first, held for sensitive paths and approved by the
+orchestrator on its vote: LANDER-SIGNAL-ALL-SITES at 07:15 UTC as `3db82cf`..`8813902` (claim 244,
+lane B; six commits rebased by the lane onto `2669bdd` as `6d139fb`, range-diff all equal, then by
+the lander onto `5a8af15`; the daemon copied all six notes). Every merge-path report of a git killed
+by a signal now names the signal through one helper, `describe_exit` in `tessel-lander/src/run.rs`
+("exit code N", "killed by signal N", or "ended without an exit code"), and so does the `ps` check
+of `tessel-server/src/landing/sudo.rs`; an exit code now reads "exit code 3" where it read "exit
 Some(3)", and nothing in the repository reads the old form. All the changed text goes only to the
 operator log; nothing reaches an agent and no wire type changes. Its vote
 (`~/tessel-orch-notes/2026-11-29/vote-lander-signal-all-sites/`): 1 "Yes" and 2 "Yes with
@@ -24,23 +24,27 @@ arm), and re-checks 3-0 "Yes" on `fc5579f`. Hand mutants of every site are kille
 its tessel-server diff found 16 mutants, 9 caught, 7 unviable, none missed. Linux CI ran before the
 submit on draft pull requests #145 (`624f5f7`) and #146 (`fc5579f`), 27 checks passed on each, both
 closed unmerged with their branches deleted; on `8813902` CI, the Adapter suite and Own users
-passed. NIGHTLY-MISSED-1128 (claim 245, lane A, `6a9ebc0` and `1117a2f` on `2669bdd`; tests only in
-`src/sim/driver/merge_path.rs`) is in the merge queue since 07:06 UTC, unheld (`src/sim` is not
+passed. The second, NIGHTLY-MISSED-1128, at 07:25 UTC as `995042b`..`bf153e6` (claim 245, lane A;
+`6a9ebc0` and `1117a2f` rebased by the lander onto `8813902`; the daemon copied both notes, the
+corrected one included; tests only in `src/sim/driver/merge_path.rs`), unheld (`src/sim` is not
 sensitive), on an Opus review: REVIEW-1 "Yes with changes" (the first note gave a false reason why
 the `>=` mutant is not equivalent; the real one is that `jump_to_wake` lands the clock exactly on
 the due time), then re-check 1 "Yes" on `1117a2f`; both mutants fail its tests and cargo-mutants on
 the two functions misses none. Two faults in the orchestrator's landing script, both fixed in
 `~/tessel-orch-notes/lib/land-template.sh`: claim 245's script took claim 244's `landed:` line as
-its own and exited 0 while claim 245 was still queued (it now reads the outcome from the lane's own
-claim: gone is merged, listed but not `[submitted]` is refused); and a lane B submit would have
-checked lane A's fork (the fork now comes from the lane daemon's agent name). The load rule now
-takes the cargo lock first and waits for the load while holding it, since a reading taken before a
-long wait for the lock is stale (voter 3 of LANDER-SIGNAL-ALL-SITES found it); a cargo lock held for
-about six minutes with no owner file (seen by a voter) was never traced, and
-`~/tessel-orch-notes/2026-10-28/DOGFOOD-FLOW.md`, which every brief cites, no longer tells lanes to
-take the lock with a bare `mkdir`. Lane B is on TESTKIT-CLOSED-SENDS (dispatched 07:30 UTC from
-`8813902`); lane A takes REPLAY-COMMIT-BEFORE-PAGE-DOC once claim 245 lands. Claim 246 (the
-orchestrator's, `docs/ROADMAP.md`) covers this record and is released after its merge.
+its own and exited 0 while claim 245 was still queued (claim 245 landed ten minutes later, confirmed
+on `origin/main`) (it now reads the outcome from the lane's own claim: gone is merged, listed but
+not `[submitted]` is refused); and a lane B submit would have checked lane A's fork (the fork now
+comes from the lane daemon's agent name). The load rule now takes the cargo lock first and waits for
+the load while holding it, since a reading taken before a long wait for the lock is stale (voter 3
+of LANDER-SIGNAL-ALL-SITES found it); a cargo lock held for about six minutes with no owner file
+(seen by a voter) was never traced, and `~/tessel-orch-notes/2026-10-28/DOGFOOD-FLOW.md`, which
+every brief cites, no longer tells lanes to take the lock with a bare `mkdir`. Lane B is on
+TESTKIT-CLOSED-SENDS (dispatched 07:30 UTC from `8813902`); lane A is on
+REPLAY-COMMIT-BEFORE-PAGE-DOC (dispatched 07:40 UTC from `bf153e6`). CI on `bf153e6` was running at
+07:45 UTC; the Nightly fix counts only once the next scheduled Nightly finds no missed mutant beyond
+the baseline. Claim 246 (the orchestrator's, `docs/ROADMAP.md`) covers this record and is released
+after its merge.
 **Earlier (29 November 05:25 UTC):** Main and the coordinator's head at `2669bdd`. A new
 orchestrator session resumed at 02:10 UTC from the 12:10 record below; it found main's CI, the
 Adapter suite and Own users green, the server up and no lane agent alive. It missed that the
@@ -684,9 +688,9 @@ by 25 October; the coordinator denied lane A `src/merge.rs` and `docs/configurat
 lane B `src/coordinator/verifying.rs` (three times), each while the other lane held it, and the
 denied lane claimed the file after the holder landed or left it to a follow-up. In flight (votes and
 briefs in `~/tessel-orch-notes/2026-11-29/`):
-- NIGHTLY-MISSED-1128 (lane A, claim 245, `6a9ebc0`, `1117a2f` on `2669bdd`; Opus review "Yes" on
-  re-check 1; in the merge queue since 07:06 UTC; `lane-a/nightly-missed-1128/`). Done when the next
-  scheduled Nightly finds no missed mutant beyond the baseline.
+- REPLAY-COMMIT-BEFORE-PAGE-DOC (lane A, dispatched 07:40 UTC, branch
+  task-replay-commit-before-page-doc from `bf153e6`; doc comments in `src/host/mod.rs`; merge path:
+  a vote follows; `lane-a/replay-commit-before-page-doc/`).
 - TESTKIT-CLOSED-SENDS (lane B, dispatched 07:30 UTC, branch task-testkit-closed-sends from
   `8813902`; merge path: a vote follows; `lane-b/testkit-closed-sends/`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
@@ -766,13 +770,12 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** NIGHTLY-MISSED-1128's landing (queued) and the next Nightly; TESTKIT-CLOSED-SENDS (lane B,
-running); REPLAY-COMMIT-BEFORE-PAGE-DOC (lane A, after claim 245 lands; `src/host`, merge path: a
-vote); LANE-GATE-MUTANTS; GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE; TESSEL-ON-PATH;
-CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and
-RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check).
-Felix's Homebrew postgres trusts local connections on a world-writable socket; he closes it before
-the accounts move.
+**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); TESTKIT-CLOSED-SENDS (lane B,
+running) and REPLAY-COMMIT-BEFORE-PAGE-DOC (lane A, running), both `src/host`, merge path: votes;
+LANE-GATE-MUTANTS; GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE; TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's
+code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once
+claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres
+trusts local connections on a world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2344,11 +2347,14 @@ Lane B:
   one; find the rest. Either the testkit drops sends to a closed socket, as a real adapter does, or
   each such test also reads the stored claims. Done: a host that grants a closed waiter and sends
   nothing fails each such test.
-- [ ] **NIGHTLY-MISSED-1128** — S, lane A (`src/sim`, an Opus review); found 29 November. The
-  scheduled Nightly 46140838215 on `02006e2` (28 November) failed: two missed mutants beyond
-  `.cargo/mutants-missed-baseline.txt`, both in `src/sim/driver/merge_path.rs`: `Sim::next_due_ms
-  -> None` (203) and `>` to `>=` in `Sim::deliver_due` (224). Kill each with a deterministic test,
-  or show it equivalent and baseline it with its reason. Done: the next Nightly's full-mutants job
+- [x] **NIGHTLY-MISSED-1128** (`995042b`..`bf153e6`, landed by the server 29 November; Opus review
+  "Yes with changes", re-check 1 "Yes";
+  `~/tessel-orch-notes/2026-11-29/lane-a/nightly-missed-1128/`; its Done is checked by the next
+  Nightly) — S, lane A (`src/sim`, an Opus review); found 29 November. The scheduled Nightly
+  46140838215 on `02006e2` (28 November) failed: two missed mutants beyond
+  `.cargo/mutants-missed-baseline.txt`, both in `src/sim/driver/merge_path.rs`: `Sim::next_due_ms ->
+  None` (203) and `>` to `>=` in `Sim::deliver_due` (224). Kill each with a deterministic test, or
+  show it equivalent and baseline it with its reason. Done: the next Nightly's full-mutants job
   finds no missed mutant beyond the baseline.
 - [ ] **TESSEL-ON-PATH** — S, orchestrator (the Mac, not the repository); found 27 November. The
   `tessel` first on `PATH` is `~/.cargo/bin/tessel`, built 14 October; the daemons run
