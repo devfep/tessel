@@ -107,6 +107,8 @@ while read -r pid; do kill -9 "$pid" 2>/dev/null; done < STATE/procs
             r#"[ -f STATE/pshang ] && { echo "$$" > STATE/hung.pid; exec sleep 600; }
 [ -f STATE/psheld ] && { sleep 20 & exit 1; }
 if [ -f STATE/psfail ]; then echo "ps: no such user" >&2; exit 2; fi
+[ -f STATE/pskilled ] && kill -9 $$
+[ -f STATE/psexit3 ] && exit 3
 found=1
 while read -r pid; do kill -0 "$pid" 2>/dev/null && echo "$pid" && found=0; done < STATE/procs
 [ "$found" = 1 ] && echo empty >> STATE/emptyps
@@ -704,6 +706,19 @@ fn a_call_directory_is_closed_again_after_a_cancelled_run() {
         .unwrap_err();
     assert!(matches!(error, RunnerError::Unsupervised { .. }), "{error}");
     assert_eq!(mode_of(&dir), 0o700);
+}
+
+#[test]
+fn a_ps_that_a_signal_ended_or_that_exits_oddly_is_reported_with_how_it_ended() {
+    for (flag, said) in [("pskilled", "killed by signal 9"), ("psexit3", "exit code 3")] {
+        let rig = Rig::new();
+        rig.touch(flag);
+        let text = SudoRunner::new(rig.settings())
+            .err()
+            .expect("a ps that did not answer stops the start")
+            .to_string();
+        assert!(text.contains(said), "{flag}: {text}");
+    }
 }
 
 #[test]
