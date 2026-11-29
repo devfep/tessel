@@ -422,6 +422,12 @@ fn older_or_unreadable_git_is_refused_naming_what_was_found() {
             "{message}"
         );
         assert!(message.contains("2.34"), "{message}");
+        assert!(message.contains("`ort`"), "says why: {message}");
+        assert!(
+            message.contains("put git 2.34 or newer first on the server's PATH"),
+            "says how to fix it: {message}"
+        );
+        assert!(!message.contains("GIT_CONFIG_COUNT"), "{message}");
     }
 }
 
