@@ -2426,10 +2426,11 @@ Lane B:
   (LAND-MOVED-DOUBTED-HEAD). Keep every doubted head until the doubt ends (a new optional stored
   field) and reconcile each one before the doubt ends. Design first: the field's shape, whether the
   store's `refuse_unknown` and `state_version` let an older binary read it, and whether that needs
-  Felix's call on the plan's rule (d) (Waiting on Felix). Since LAND-MOVED-DOUBTED-HEAD (in its
-  vote), a `NotLanded` with main elsewhere counts a move, so while this row is open a late earlier
-  head can also turn into a rejection at `MAX_MAIN_MOVED` (its VOTE-1). Done: a unit test with two
-  doubted heads, the earlier one landing late, answers `Landed` and fails without the change.
+  Felix's call on the plan's rule (d) (Waiting on Felix). Once LAND-MOVED-DOUBTED-HEAD lands, a
+  `NotLanded` with main elsewhere after a `Prepare` on another base counts a move, and at
+  `MAX_MAIN_MOVED` rejects (by VOTE-1's bound probe); a forgotten late head reaches that path, so
+  while this row is open it can end in that rejection. Done: a unit test with two doubted heads, the
+  earlier one landing late, answers `Landed` and fails without the change.
 - [ ] **GIT-VERSION-IN-DOUBT** — S; from SIM-DOUBT-TEST-ANSWER's review. A rebase is deterministic
   only for one git binary: the lander runs the `git` on `PATH` with a 2.31 floor
   (`tessel-lander/src/git.rs:127-147`), and git's default merge strategy moved from recursive to ort
