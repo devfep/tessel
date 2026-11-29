@@ -379,7 +379,7 @@ impl Git {
     }
 
     /// Exit 0 when every object of the commits in `head` that `base` does not hold is in the
-    /// workspace. Reads only the workspace, and prints nothing the caller reads: a push the remote
+    /// workspace. Reads only the workspace and prints nothing (`--quiet`): a push the remote
     /// declined for a damaged workspace is told from one it declined by its own say by this exit.
     pub fn objects_present_command(
         &self,
@@ -392,6 +392,7 @@ impl Git {
             &[
                 "rev-list",
                 "--objects",
+                "--quiet",
                 "--missing=error",
                 head.as_str(),
                 "--not",
