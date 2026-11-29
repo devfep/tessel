@@ -151,7 +151,7 @@ pub enum Output {
     /// exact (R36) only on that contract. A commit asked before the read and stored while it
     /// ran may or may not be in the page; it is answered before the page, so the replay's buffer
     /// covers it either way.
-    /// Only the guard below does not rely on that order; exactness still does. The host never
+    /// Only one guard does not rely on that order, and exactness still does: the host never
     /// buffers an event below the replay's start (the first read's `from_seq`), even if an adapter
     /// answers a commit before the read asked ahead of it
     /// (`host_live_events_below_the_start_of_a_replay_are_never_buffered`, R36).
