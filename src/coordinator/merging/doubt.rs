@@ -407,6 +407,18 @@ impl Coordinator {
                 self.reject_work(claim, held, Rejection::plain(reason), now_ms)
             }
             Verdict::MainMoved => {
+                let doubted = held
+                    .work
+                    .as_ref()
+                    .and_then(|work| work.doubted_land.clone());
+                if let Some(pair) = doubted.filter(|(_, doubted)| fenced && *doubted != head) {
+                    return self.reconcile_before_ending(
+                        flight,
+                        held,
+                        pair,
+                        (Pace::AtOnce, now_ms),
+                    );
+                }
                 let (held, mut effects) = self.end_doubt(claim, held, told);
                 effects.extend(self.retry_after_move(claim, held, now_ms));
                 effects

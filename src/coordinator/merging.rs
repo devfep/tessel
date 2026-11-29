@@ -470,7 +470,7 @@ impl Coordinator {
         }
         match (&flight.stage, outcome.verdict()) {
             (MergeStage::Prepare, Verdict::Prepared { base, head }) => {
-                self.prepared(flight, held, (base, head))
+                self.prepared(flight, held, (base, head), now_ms)
             }
             (MergeStage::Test { base, head }, Verdict::Tested) => {
                 let next = MergeStage::Land {
@@ -541,15 +541,17 @@ impl Coordinator {
     }
 
     /// The `Prepare` of `flight` answered `base` and `head`. A submission in doubt of a `Land`
-    /// goes on from what it knows: a `base` other than the one that `Land` leased ends the doubt,
-    /// since main has left it and that `Land` can never succeed; the doubted pair itself goes
-    /// straight to `Land`, as its head already passed the `Test`; any other head is tested, still
-    /// in doubt. A doubt with no pair is not ended by a `Prepared`: it has no lease to compare.
+    /// goes on from what it knows: a `base` other than the one that `Land` leased means main has
+    /// left it and that `Land` can never succeed, but the doubted head may be what moved main (a
+    /// late copy), so a `Reconcile` asks first and ends the doubt on its answer; the doubted pair
+    /// itself goes straight to `Land`, as its head already passed the `Test`; any other head is
+    /// tested, still in doubt. A doubt with no pair is not ended by a `Prepared`: it has no lease to compare.
     fn prepared(
         &mut self,
         flight: InFlight,
         held: ActiveClaim,
         (base, head): (CommitId, CommitId),
+        now_ms: u64,
     ) -> Vec<Effect> {
         let claim = flight.claim;
         let Some(work) = held.work.clone() else {
@@ -559,26 +561,17 @@ impl Coordinator {
             base: base.clone(),
             head: head.clone(),
         };
-        let mut flight = flight;
-        let mut effects = Vec::new();
-        let told = flight.doubt_since_ms.is_some();
         let doubted = work.doubted_land.clone().filter(|_| is_fenced(&work));
         if let Some((leased, doubted_head)) = doubted {
             if leased != base {
-                let (cleared, ended) = self.end_doubt(claim, held, told);
-                self.state.claims.insert(claim.0, cleared);
-                flight = InFlight {
-                    doubts: 0,
-                    doubt_since_ms: None,
-                    ..flight
-                };
-                effects = ended;
+                let pair = (leased, doubted_head);
+                return self.reconcile_before_ending(flight, held, pair, (Pace::AtOnce, now_ms));
             } else if doubted_head == head {
                 next = MergeStage::Land { base, head };
             }
         }
         self.advance(flight, next);
-        effects
+        Vec::new()
     }
 
     /// The answer to the call in flight moved the merge to its next stage: a new dispatch id, the

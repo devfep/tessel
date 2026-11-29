@@ -1497,6 +1497,43 @@ fn a_rule_refusal_at_test_or_land_in_doubt_rejects_nothing() {
     assert!(work(&c, claim).in_doubt);
 }
 
+/// A `Prepare` in doubt answers a base other than the leased one; the `Reconcile` it asks first
+/// finds main at that base without the doubted head, which ends the doubt. Returns the effects of
+/// that end and the dispatch that follows.
+fn doubt_ended_by_a_prepare_elsewhere(
+    c: &mut Coordinator,
+    claim: ClaimId,
+    prepare: &MergeDispatch,
+) -> (Vec<Effect>, MergeDispatch) {
+    let elsewhere = MergeOutcome::Prepared {
+        base: commit(MOVED),
+        head: commit(HEAD),
+    };
+    c.merge_outcome(prepare.id, &elsewhere, NOW + 20_000);
+    let reconcile = due_reconcile(c, claim);
+    let at_moved = Reconciliation::NotLanded {
+        main: Some(commit(MOVED)),
+    };
+    let effects = c.reconcile_outcome(reconcile.id, &at_moved, NOW + 20_000);
+    let next = c.begin_merge(retry_at_or(c, claim)).expect("goes on");
+    (effects, next)
+}
+
+fn next_after_prepare(
+    c: &mut Coordinator,
+    prepare: &MergeDispatch,
+    outcome: &MergeOutcome,
+) -> MergeDispatch {
+    assert_eq!(prepare.stage, MergeStage::Prepare);
+    let at = retry_at_or(c, ClaimId(1));
+    c.merge_outcome(prepare.id, outcome, at);
+    c.begin_merge(at).expect("tested again")
+}
+
+fn retry_at_or(c: &Coordinator, claim: ClaimId) -> u64 {
+    work(c, claim).retry_at_ms.unwrap_or(NOW + 20_000)
+}
+
 #[test]
 fn a_prepare_on_another_base_ends_the_doubt_and_the_bound_applies_again() {
     let (mut c, claim, _, prepare) = doubted_prepare();
@@ -1504,13 +1541,13 @@ fn a_prepare_on_another_base_ends_the_doubt_and_the_bound_applies_again() {
         base: commit(MOVED),
         head: commit(HEAD),
     };
-    let effects = c.merge_outcome(prepare.id, &elsewhere, NOW + 20_000);
+    let (effects, prepare_again) = doubt_ended_by_a_prepare_elsewhere(&mut c, claim, &prepare);
     assert_eq!(doubt_notices(&effects), vec![(claim, None)]);
     let work = work(&c, claim);
     assert_eq!((work.in_doubt, work.unanswered_from.clone()), (false, None));
     assert_eq!(work.doubted_land, None);
     assert_eq!(c.merge_in_doubt(), None);
-    let mut test = c.begin_merge(NOW + 20_000).expect("tested again");
+    let mut test = next_after_prepare(&mut c, &prepare_again, &elsewhere);
     assert!(matches!(test.stage, MergeStage::Test { .. }));
     let mut now = NOW + 20_001;
     for failure in 1..=MAX_INFRA_RETRIES + 1 {
@@ -1534,9 +1571,9 @@ fn a_doubt_a_prepare_on_another_base_ends_starts_again_at_the_first_backoff() {
         base: commit(MOVED),
         head: commit(HEAD),
     };
-    c.merge_outcome(prepare.id, &elsewhere, NOW + 20_000);
+    let (_, prepare_again) = doubt_ended_by_a_prepare_elsewhere(&mut c, claim, &prepare);
     assert_eq!(doubts_of(&c), 0, "the doubt is over");
-    let test = c.begin_merge(NOW + 20_000).expect("tested again");
+    let test = next_after_prepare(&mut c, &prepare_again, &elsewhere);
     let land = next_after(&mut c, &test, &MergeOutcome::Tested {});
     c.merge_outcome(land.id, &MergeOutcome::ServiceUnavailable, NOW + 30_000);
     assert_eq!(doubts_of(&c), 1, "a new doubt");
