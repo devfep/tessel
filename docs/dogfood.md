@@ -651,20 +651,25 @@ A declined push, and two doubts that resolving does not fix:
 - From `bc92504` (LANDER-WORKFLOW-SCOPE), a push to `main` that the git host declines (git marks
   it `[remote rejected]`: a ruleset, a token without the Workflows permission for a
   `.github/workflows` change, a host fault) with main still at the base and the lander's workspace
-  whole rejects the submission at once, after its one test run. The agent reads that the host
-  declined the update and that one resubmission is safe; `server.log` has a `the git host declined
-  the push to main` warning with the base, the head, git's porcelain line and the push's stderr
-  (GitHub's `remote:` lines say which rule), quoted. A second decline of the same work needs you:
-  fix the token, the ruleset or the change's route (a workflow change goes by pull request).
-- A `Land` whose push fails for good without a decline (a revoked token, an unreachable host, a
-  workspace missing objects) is asked again about every 90 seconds once the backoff is capped
-  (10 s, 30 s, then 90 s, plus the clone and push of each try), forever, each time with a fresh
-  clone of main. So is a decline of a `Land` that was sent again while the claim was in doubt. The
-  `server.log` shows a repeated `push` warning while the claim stays in doubt. Fix the credential
-  or the ruleset; `--not-landed` only sends the work round again through `Prepare`, `Test` and
-  `Land`, and `--landed` is for a push that reached main. No command rejects the work. The build
-  deployed on 26 November (`455c889`'s strings, before the staged landing) behaves otherwise until
-  the upgrade: it re-runs the whole merge, tests included, about every 10 minutes and rejects the
+  whole rejects the submission at once, after its one test run. The agent reads "the git host
+  declined the update to main; submit again once, and if it is declined again an operator must look
+  at the server log". `server.log` has a `the git host declined the push to main` warning with the
+  base, the head, git's porcelain line and the push's stderr (GitHub's `remote:` lines say which
+  rule), quoted, and a `the merge was refused (ProtectedRef)` line. A second decline of the same
+  work needs you: fix the token, the ruleset or the change's route (a workflow change goes by pull
+  request). If the claim was already in doubt when its `Land` was declined (a `Land` sent again),
+  it is not rejected: it waits the backoff, then goes round `Prepare` and `Land` (the doubted pair
+  goes straight to `Land`, with no test run), with the same two lines in `server.log` each round,
+  until you answer `--not-landed`, which ends the doubt so that the next decline rejects the work.
+  A workspace missing objects gives a `push` failure for that try only: each try clones afresh.
+- A `Land` whose push fails for good without a decline (a revoked token, an unreachable host) is
+  asked again about every 90 seconds once the backoff is capped (10 s, 30 s, then 90 s, plus the
+  clone and push of each try), forever, each time with a fresh clone of main. The `server.log`
+  shows a repeated `push` warning while the claim stays in doubt. Fix the credential or the
+  ruleset; `--not-landed` only sends the work round again through `Prepare`, `Test` and `Land`, and
+  `--landed` is for a push that reached main. No command rejects the work. The build deployed on 26
+  November (`455c889`'s strings, before the staged landing) behaves otherwise until the upgrade: it
+  re-runs the whole merge, tests included, about every 10 minutes and rejects the
   submission after 4 refused pushes. A refusal at `Prepare` (a fork
   branch deleted or force-pushed while in doubt) says nothing of where main is, so the core asks a
   `Reconcile` after the same backoff. Main still at the base sends the `Land` again, and the claim

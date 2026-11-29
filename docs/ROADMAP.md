@@ -7,18 +7,22 @@ are in git history (`78bcb9a` and earlier).
 
 ## STATE (rewritten at every dispatch, verdict, merge and close)
 
-**As of:** 2026-11-29 04:00 UTC. Main and the coordinator's head at `bc92504`. A new orchestrator
-session resumed at 02:10 UTC from the 12:10 record below; it found every check green, the server up
-and no lane agent alive. Two landings through the server since, both held for sensitive paths and
-approved by the orchestrator. HOST-FAILED-SEND-EXPIRY-PINS at 02:43 UTC as `377d057`..`fba2ee5`
-(claim 241, lane A; `336ccba`, `5ee718f` rebased onto `d0865f1` unchanged; the daemon copied both
-notes): the failed-send expiry test now also checks that a2's Close comes before the expiry commit's
-release sends and that the stored claims are empty after a1's release, so a release that grants the
-closed waiter while a real adapter drops sends to closed sockets fails it (the lane's mutant AP, the
-reviewer's X1P and X3P). The orchestrator approved its hold on one Opus review (REVIEW-1 "Yes" and
-re-check 1 "Yes"); `src/host/` is a sensitive path, so the standing order of 30 October required a
-vote first. The orchestrator's landing template approved any hold; it now stops on a hold unless
-the claim is named in `APPROVE_HELD` after its vote. The vote was held after the landing
+**As of:** 2026-11-29 04:20 UTC. Main and the coordinator's head at `bc92504`. A new orchestrator
+session resumed at 02:10 UTC from the 12:10 record below; it found main's CI, the Adapter suite and
+Own users green, the server up and no lane agent alive. It missed that the scheduled Nightly
+(46140838215, on `02006e2`, 28 November 11:38 UTC) failed: its full-mutants job found two missed
+mutants beyond the baseline, both in `src/sim/driver/merge_path.rs` (`Sim::next_due_ms -> None` at
+203, `>` to `>=` in `Sim::deliver_due` at 224); NIGHTLY-MISSED-1128 is lane A's next task. Two
+landings through the server since, both held for sensitive paths and approved by the orchestrator.
+HOST-FAILED-SEND-EXPIRY-PINS at 02:43 UTC as `377d057`..`fba2ee5` (claim 241, lane A; `336ccba`,
+`5ee718f` rebased onto `d0865f1` unchanged; the daemon copied both notes): the failed-send expiry
+test now also checks that a2's Close comes before the expiry commit's release sends and that the
+stored claims are empty after a1's release, so a release that grants the closed waiter while a real
+adapter drops sends to closed sockets fails it (the lane's mutant AP, the reviewer's X1P and X3P).
+The orchestrator approved its hold on one Opus review (REVIEW-1 "Yes" and re-check 1 "Yes");
+`src/host/` is a sensitive path, so the standing order of 30 October required a vote first. The
+orchestrator's landing template approved any hold; it now stops on a hold unless the claim is named
+in `APPROVE_HELD` after its vote. The vote was held after the landing
 (`~/tessel-orch-notes/2026-11-29/vote-host-failed-send-expiry-pins/`): one "Yes" and two "Yes with
 should-fixes", no must-fix, so the landing stands; the overflow twin had the same gap
 (HOST-EXPIRY-CLAIMS-CHECK). CI (46217119195) and the Adapter suite (46217119142) passed on
@@ -29,20 +33,27 @@ should-fixes" on `b2c0229`, two fix passes, re-check 2 3-0 "Yes" on `70702c7`. A
 git's `--porcelain` output marks `[remote rejected]`, with main read back at the base and the
 lander's workspace holding every object of the push (`git rev-list --objects --missing=error
 --quiet`, its exit status only), is now `MergeOutcome::PushRefused`, answered as
-`Refusal::Rule{ProtectedRef}`; ProtectedRef's fixed text says the git host declined the update and
-that one resubmission is safe. A workspace missing objects stays `PushFailed`: git prints the same
-marker for a local `(unpacker error)`, and the reason text, the remote's, is never read. The
+`Refusal::Rule{ProtectedRef}`, whose fixed text reads "the git host declined the update to main;
+submit again once, and if it is declined again an operator must look at the server log". A
+workspace missing objects stays `PushFailed`: the remote's receive-pack reports `(unpacker error)`
+both for a local fault and for a remote one, and that reason text, the remote's, is never read. The
 operator's warn line carries base, head, the porcelain line and the push's stderr (GitHub's
 `remote:` lines), bounded and quoted; nothing new reaches an agent. A `Land` sent again in doubt
-(fenced) still waits as before. Linux CI ran before the submit on draft pull request #143 (27 checks
-passed on `70702c7`; its first runs failed at start-up with no jobs, a GitHub fault, and passed when
-re-triggered); #143 was closed unmerged and its branch deleted. On `bc92504` the Adapter suite
-(46222351020) and Own users (46222351254) passed; CI (46222350989) was running at 04:00 UTC. The
-deployed server still runs the older build, so the new rule applies only after the upgrade. One
-voter ran about 10 s of cargo at a 1-minute load of 47 (the cap is 22): its check missed it; the
-load came from a VM that is not ours. In flight: HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242,
-`2c14be7` on `fba2ee5`; votes 2 and 3 "Yes", vote 1 waiting; it rebases onto `bc92504` before its
-submit) and LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC from `bc92504`; a vote follows).
+(fenced) still waits as before. Linux CI ran before the submit on draft pull request #143: its
+first runs, on `51de8b9`, failed at start-up with no jobs (46219096822, 46219096837, 46219096869;
+GitHub gave no reason), and the first runs on the next head, `70702c7`, passed (27 checks); #143
+was closed unmerged and its branch deleted. On `bc92504` CI (46222350989), the Adapter suite
+(46222351020) and Own users (46222351254) passed. The deployed server still runs the older build,
+so the new rule applies only after the upgrade. Two runs broke the 22 load cap: a voter of
+HOST-EXPIRY-CLAIMS-CHECK ran about 10 s of cargo at a 1-minute load of 47
+(`vote-host-expiry-claims-check/VOTE-2.md`), and lane B's server gate step of
+LANDER-SIGNAL-ALL-SITES started at 35. The load came, by inference from `ps`, from processes that
+are not ours (a VM and `mediaanalysisd`; 88 at 04:05 UTC with no tessel cargo running); the lane
+gate scripts now wait for the load to fall under 22 before taking the cargo lock. In flight:
+HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, `2c14be7` on `fba2ee5`; votes 2 and 3 "Yes", vote 1
+waiting; it rebases onto `bc92504` before its submit) and LANDER-SIGNAL-ALL-SITES (lane B,
+dispatched 03:58 UTC from `bc92504`, built as `e928f71`, `dcb5dcb`; its vote runs while the lane
+adds tests for two sites and mutants of its `tessel-server` edits).
 Notes for both lanes are in `~/tessel-orch-notes/2026-11-29/`. Claim 243 (the orchestrator's,
 `docs/ROADMAP.md` and `docs/dogfood.md`) covers this record and is released after its merge.
 **Earlier (28 November 12:10 UTC, a checkpoint):** Main and the coordinator's head at `a6976df`;
@@ -631,8 +642,9 @@ denied lane claimed the file after the holder landed or left it to a follow-up. 
 briefs in `~/tessel-orch-notes/2026-11-29/`):
 - HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, branch task-host-expiry-claims-check, `2c14be7` on
   `fba2ee5`; merge-path vote: 2 "Yes", 1 waiting; `lane-a/host-expiry-claims-check/`).
-- LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC, branch task-lander-signal-all-sites from
-  `bc92504`; a vote follows; `lane-b/lander-signal-all-sites/`).
+- LANDER-SIGNAL-ALL-SITES (lane B, claim 244, branch task-lander-signal-all-sites from `bc92504`,
+  `e928f71`, `dcb5dcb`; its merge-path vote runs while a fix pass adds tests for two sites;
+  `lane-b/lander-signal-all-sites/`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
   `ServerMsg::MergeDoubt` with no version bump, against invariant 13); Felix put that to a vote,
   three Opus voters all chose to keep it with changes, and the orchestrator merged their
@@ -710,13 +722,13 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** HOST-EXPIRY-CLAIMS-CHECK's submit after its vote (lane A); LANDER-SIGNAL-ALL-SITES'
-vote (lane B, running); for lane A then REPLAY-COMMIT-BEFORE-PAGE-DOC or TESTKIT-CLOSED-SENDS
-(`src/host`, merge path: votes); LANE-GATE-MUTANTS; GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE;
-TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of
-SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips
-R20, an M5 done check). Felix's Homebrew postgres trusts local connections on a world-writable
-socket; he closes it before the accounts move.
+**Next:** HOST-EXPIRY-CLAIMS-CHECK's submit after its vote (lane A), then NIGHTLY-MISSED-1128 (lane
+A, `src/sim`, an Opus review; main's Nightly is red); LANDER-SIGNAL-ALL-SITES' fix pass and vote
+(lane B); REPLAY-COMMIT-BEFORE-PAGE-DOC (`src/host`, merge path: a vote); LANE-GATE-MUTANTS;
+GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE; TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's code on Felix's
+decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is
+decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local
+connections on a world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2211,12 +2223,13 @@ Lane B:
   `[remote rejected] (unpacker error)` for a local fault too; the agent's text says one resubmission
   is safe, because hosts also decline transiently (a GitHub 500, a GitLab hook outage). Left as is
   (VOTE-1): a claim whose first `Land` was already in doubt (fenced) still waits, so a host that
-  declines it every time sends it round `Prepare`, `Test` (a full test run) and `Land` with the
-  capped backoff until an operator answers; a present but corrupt object, or a local
-  `pack-objects` failure such as a full disk, still reads as a decline and rejects once. The row as
-  filed: a push to `main` that the git host refuses by rule (GH013 for a `.github/workflows`
-  change, since the token has no Workflows permission) is asked again forever by main's code
-  (`doubt.rs:415-420`, `resend_land`); the deployed build rejected it after 4 full re-tests. Design
+  declines it every time sends it round `Prepare` and `Land` (the doubted pair goes from `Prepare`
+  straight to `Land`, with no test run) with the capped backoff until an operator answers; a present
+  but corrupt object, or a local `pack-objects` failure such as a full disk, still reads as a
+  decline and rejects once. The row as filed: a push to `main` that the git host refuses by rule
+  (GH013 for a `.github/workflows` change, since the token has no Workflows permission) is asked
+  again forever by main's code (`doubt.rs:415-420`, `resend_land`); the deployed build rejected it
+  after 4 full re-tests. Design
   (`~/tessel-orch-notes/2026-11-28/lane-b/lander-workflow-scope/DESIGN-2.md`, DESIGN-REVIEW-1
   re-check 1 "Yes with changes"; build brief `BRIEF-2.md`): a push that git's own `--porcelain`
   output marks `[remote rejected]`, with main read back at the base, becomes the existing
@@ -2268,22 +2281,17 @@ Lane B:
   gap its twin had: it survives a release that grants the closed waiter while `release` drops sends
   to a closed socket. One helper (no grant to a2, nothing queued, the stored claims empty) for both
   expiry tests, and the failed-send test's order check pinned from both sides (`ReadEvents` <
-  `Commit` < Close < `LeaseExpired`). Done: VOTE-1's M1+R and M5+R fail the overflow test.
-- [ ] **TESTKIT-CLOSED-SENDS** — S, `src/host` (merge path: a vote); from the same vote (VOTE-3).
-  The testkit records sends to a closed socket (`src/host/testkit.rs` ~229), which a real adapter
-  drops, so every test that counts `Granted` frames to a closed waiter (`grants_to`) can pass while
-  the host grants the dead waiter. Either the testkit drops them, or those tests also read the
-  stored claims. Done: a host that grants a closed waiter fails each such test.
-- [x] **SIM-DOUBT-TEST-ANSWER** (closed 28 November as a note, no code: lane A's DESIGN-1 and
-  review-sdl-design's DESIGN-REVIEW-1,
-  `~/tessel-orch-notes/2026-11-28/lane-a/sim-doubt-test-answer/`) — S, lane A; from
-  SIM-DOUBT-LIVENESS's REVIEW-1. A core that drops the answer to a `Test` asked for a claim in doubt
-  survives every simulator checker (0 of 300), because the simulator never reaches that stage in
-  doubt. It is reachable in real use only by a git upgrade under an open doubt
-  (GIT-VERSION-IN-DOUBT), not by a force-pushed fork (the lander rebases a sha) or a merge driver;
-  the coordinator's unit tests cover it (dropping every `Test` answer in doubt fails 7 of them,
-  dropping only `Tested` fails 2). A simulator knob would make the simulated lander break
-  requirement 7 for coverage those tests give.
+  `Commit` < Close < `LeaseExpired`). Done: VOTE-1's M1+R and M5+R fail the overflow test. The
+  testkit records sends to a closed socket (`src/host/testkit.rs` ~229), which a real adapter drops,
+  so a check that counts `Granted` frames (`grants_to`) misses a host that grants the dead waiter
+  but sends nothing; `grants_to`'s only callers are these two tests, so the stored-claims check
+  closes the gap there and no other row is needed (VOTE-3's proposal, checked by the STATE reader).
+- [ ] **NIGHTLY-MISSED-1128** — S, lane A (`src/sim`, an Opus review); found 29 November. The
+  scheduled Nightly 46140838215 on `02006e2` (28 November) failed: two missed mutants beyond
+  `.cargo/mutants-missed-baseline.txt`, both in `src/sim/driver/merge_path.rs`: `Sim::next_due_ms
+  -> None` (203) and `>` to `>=` in `Sim::deliver_due` (224). Kill each with a deterministic test,
+  or show it equivalent and baseline it with its reason. Done: the next Nightly's full-mutants job
+  finds no missed mutant beyond the baseline.
 - [ ] **TESSEL-ON-PATH** — S, orchestrator (the Mac, not the repository); found 27 November. The
   `tessel` first on `PATH` is `~/.cargo/bin/tessel`, built 14 October; the daemons run
   `~/tessel-dogfood/bin/tessel` (26 November). Neither has CLAIM-SCATTER's `--into`. Point the lanes
