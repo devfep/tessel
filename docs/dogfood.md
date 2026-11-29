@@ -553,7 +553,7 @@ To find the claim without the submitter, read `server.log` (`/var/log/tessel-ser
 that leaves a doubt logs `the landing of claim N is in doubt since <epoch ms>`, names the `base`
 the `Land` leased and the `head` it journaled, and gives the command, with `--tenant` and `--repo`.
 The lander rebases, so the submitter's fork commit is never on main by its sha; the commit to look
-for is that journaled `head`.
+for is that journaled `head`, and any kept earlier heads (LAND-DOUBTED-HEADS-KEPT).
 
 To settle it by hand, with the server stopped. Stop it and wait until it has exited:
 
@@ -604,9 +604,9 @@ Then:
    The claim must be the one you mean. At stage `land` or `reconcile` the third and fourth columns
    are the head and base. At `prepare` they are empty; at `test` they are the `Test`'s own head and
    base, which can differ from the pair the doubt is about. At `prepare` and `test` (a doubt that
-   went round again) the head and base of the `Land` the doubt is about are the last column,
-   `["<base>","<head>"]`; use that pair, not the third and fourth columns. `admin resolve` refuses
-   a claim with no such pair (see the last point below).
+   went round again) the head and base of the `Land` the doubt is about are the fifth column,
+   `["<base>","<head>"]`; use that pair, not the third and fourth columns. `admin resolve` refuses a
+   claim with no such pair (see the last point below).
 
    The store is in WAL mode. `tessel-server` has no signal handler, so both stops above (`kill`
    and `launchctl bootout`) leave the `-wal` and `-shm` files, and a read-only open works. Any
@@ -667,11 +667,11 @@ that wait, and the daemon then adopts the claim and says so in its inbox. Use th
 release` it. A lane whose own claim request was still on the way when the connection dropped is
 answered by that request's reply for the same claim, not by an adopted one.
 
-A claim in doubt keeps at most four earlier heads. A `Prepare` of a fifth head waits, and while main
-stays at the base the claim goes round `Prepare` and its backoff and holds the merge queue, with no
-log line yet (KEPT-HEADS-CAP-WARN in `docs/ROADMAP.md`). A claim whose `Prepare` keeps waiting while
-it is in doubt needs an operator: read its kept heads with the query in step 1, check each as in
-step 2, and answer with `admin resolve`.
+A claim in doubt keeps at most four earlier heads. A `Prepare` of a sixth head (a fifth earlier one)
+waits, and while main stays at the base the claim goes round `Prepare` and its backoff and holds the
+merge queue, with no log line yet (KEPT-HEADS-CAP-WARN in `docs/ROADMAP.md`). A claim whose
+`Prepare` keeps waiting while it is in doubt needs an operator: read its kept heads with the query
+in step 1, check each as in step 2, and answer with `admin resolve`.
 
 `--landed` also releases the closed races that waited for the head. Their trials are queued and
 run once the server is started, so the entrants hear the result then if they are connected. One that

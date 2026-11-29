@@ -878,14 +878,15 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); KEPT-HEADS-CAP-WARN (merge path:
-a vote), DAEMON-INTENT-MCP and SIM-LAND-DOUBTED-OTHER-HEAD; LANE-GATE-MUTANTS' other half (the
-orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the
-dogfood upgrade (which brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the
-doubted-head fixes to the deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the
-dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then
-P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local connections on
-a world-writable socket; he closes it before the accounts move.
+**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); RESOLVE-DOCS-KEPT-HEADS (lane A;
+a vote), KEPT-HEADS-CAP-WARN (merge path: a vote), DAEMON-INTENT-MCP and
+SIM-LAND-DOUBTED-OTHER-HEAD; LANE-GATE-MUTANTS' other half (the orchestrator cites
+`BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which
+brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the
+deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of
+SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips
+R20, an M5 done check). Felix's Homebrew postgres trusts local connections on a world-writable
+socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2474,16 +2475,29 @@ Lane B:
   and `src/host` (the doubt line), both sensitive: a vote; from LAND-DOUBTED-HEADS-KEPT's votes (29
   November, VOTE-1, VOTE-2 and VOTE-3 in
   `~/tessel-orch-notes/2026-11-29/vote-land-doubted-heads-kept/`). In that row's build a doubted
-  claim keeps at most four earlier heads (`earlier_lands`); a `Prepare` of a fifth head waits, and
-  while main stays at the base the claim loops `Prepare`, backoff, `Prepare` and holds the merge
-  queue with no log line. That keeps CORE-LATE-LAND (nothing is rejected), and `tessel-server admin
-  resolve` ends it, but nothing says it is waiting. Log a WARN naming the claim and its kept heads
-  when a `Prepare` waits at the cap, and list the kept heads in the host's doubt line. Until this
-  lands, a claim whose `Prepare` keeps waiting while in doubt needs an operator: list its kept heads
-  with the runbook query and answer each with `admin resolve`; `docs/dogfood.md` gets that line,
-  with the query's `earlier_lands` column, when LAND-DOUBTED-HEADS-KEPT lands (not before: the field
-  is not on main). Done: a test that a fifth head's waiting `Prepare` logs the WARN, and one that
-  the doubt line lists the kept heads.
+  claim keeps at most four earlier heads (`earlier_lands`); a `Prepare` of a sixth head (a fifth
+  earlier one) waits, and while main stays at the base the claim loops `Prepare`, backoff, `Prepare`
+  and holds the merge queue with no log line. That keeps CORE-LATE-LAND (nothing is rejected), and
+  `tessel-server admin resolve` ends it, but nothing says it is waiting. Log a WARN naming the claim
+  and its kept heads when a `Prepare` waits at the cap, and list the kept heads in the host's doubt
+  line. Until this lands, a claim whose `Prepare` keeps waiting while in doubt needs an operator:
+  list its kept heads with the runbook query and answer each with `admin resolve`; `docs/dogfood.md`
+  gets that line, with the query's `earlier_lands` column, when LAND-DOUBTED-HEADS-KEPT lands (not
+  before: the field is not on main). Done: a test that a sixth head's waiting `Prepare` logs the
+  WARN, and one that the doubt line lists the kept heads. Corrected 29 November by VOTE-3's runbook
+  check (RUNBOOK-CHECK.md): with four kept heads a fifth head is tested and lands; only a sixth
+  one's `Prepare` waits; the comment at `src/coordinator/merging/doubt.rs` ~76 has the same slip
+  (RESOLVE-DOCS-KEPT-HEADS).
+- [ ] **RESOLVE-DOCS-KEPT-HEADS** — S, `tessel-server` admin and CLI help (sensitive: a vote), docs
+  only; from PR #154's STATE read and VOTE-3's runbook check (29 November). Since
+  LAND-DOUBTED-HEADS-KEPT (`7784fed`) `admin resolve --landed` takes the journaled head or a kept
+  earlier one and `--not-landed` drops one pair per answer, the claim staying in doubt while kept
+  heads remain; `Answer::Landed`, `Answer::NotLanded` and `resolve`'s doc
+  (`tessel-server/src/admin.rs` ~148-151, ~184-189), the `--landed` and `--not-landed` help
+  (`tessel-server/src/main.rs` ~88-96) and the cap comment (`src/coordinator/merging/doubt.rs` ~76,
+  a fifth head for a sixth) still say otherwise. Lane A (brief
+  `~/tessel-orch-notes/2026-11-29/lane-a/resolve-docs-kept-heads/`). Done: each text is true for
+  `7784fed`, and `tessel-server admin resolve --help` says so.
 - [x] **NOTE-FIELDS-NITS** (`950a0ab`..`cbed05d`, landed by the server 29 November; Opus REVIEW-1
   "Yes", the doc nit fixed, re-check 1 "Yes";
   `~/tessel-orch-notes/2026-11-29/lane-b/note-fields-nits/`; as built: a cut intent ends `...[cut]`
