@@ -340,7 +340,8 @@ fn note_entry(text: &str) -> String {
 /// (see [`note_entry`]; a cut intent is marked too, though `tessel status` shows it unmarked);
 /// several entries on one line are joined with `; `. The joiners are not escaped, so two entries
 /// cannot be told from one entry that holds `; `, nor the `::` of a rejected approach from one
-/// inside the approach: a reader splits on the first of each.
+/// inside the approach: a reader splits entries at every `; ` and a rejected entry at its first
+/// `::`.
 pub fn note_text(intent: &str, assumptions: &[String], record: &DecisionRecord) -> String {
     let intent = note_entry(intent);
     let assumptions: Vec<String> = assumptions.iter().map(|a| note_entry(a)).collect();
