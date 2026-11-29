@@ -13,6 +13,7 @@ mod support;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 
 use support::fixture_git;
 use support::repos::{LocalPorts, Repos};
@@ -80,10 +81,16 @@ impl MergePorts for Ports<'_> {
 }
 
 /// Lands one commit on top of main from a workspace that has it, pushing to `main_remote`.
-fn land_to(repos: &Repos, main_remote: &str, main_unreadable: bool) -> MergeOutcome {
+fn land_to(
+    repos: &Repos,
+    main_remote: &str,
+    main_unreadable: bool,
+    damage: fn(&Path, &Sha),
+) -> MergeOutcome {
     let base = repos.main_head();
     let head = repos.commit("b.txt", "feature\n");
     let workspace = repos.clone_of_work();
+    damage(workspace.path(), &head);
     let mut sources = repos.sources();
     main_remote.clone_into(&mut sources.main_remote);
     let scratch = repos.scratch.path();
@@ -107,9 +114,19 @@ fn land_to(repos: &Repos, main_remote: &str, main_unreadable: bool) -> MergeOutc
     land(&ctx, &ports, &workspace, &update).expect("land runs")
 }
 
+fn intact(_workspace: &Path, _head: &Sha) {}
+
+/// Deletes the one blob (`b.txt`) the head adds, leaving every commit and tree in place.
+fn lose_the_head_blob(workspace: &Path, head: &Sha) {
+    let blob = fixture_git(workspace, &["rev-parse", &format!("{head}:b.txt")]);
+    let (dir, rest) = blob.split_at(2);
+    let loose = workspace.join(".git/objects").join(dir).join(rest);
+    fs::remove_file(&loose).expect("the blob is a loose object of the clone");
+}
+
 fn land_here(repos: &Repos, main_unreadable: bool) -> MergeOutcome {
     let remote = repos.main.display().to_string();
-    land_to(repos, &remote, main_unreadable)
+    land_to(repos, &remote, main_unreadable, intact)
 }
 
 #[test]
@@ -170,7 +187,21 @@ fn a_remote_that_cannot_be_reached_is_push_failed() {
     let repos = Repos::new();
     let missing = repos.scratch.path().join("gone.git");
 
-    let outcome = land_to(&repos, &missing.display().to_string(), false);
+    let outcome = land_to(&repos, &missing.display().to_string(), false, intact);
+
+    assert!(
+        matches!(outcome, MergeOutcome::PushFailed { .. }),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn a_decline_is_push_failed_when_the_workspace_lost_one_blob_of_the_head() {
+    let repos = Repos::new();
+    install_hook(&repos, "exit 1");
+    let remote = repos.main.display().to_string();
+
+    let outcome = land_to(&repos, &remote, false, lose_the_head_blob);
 
     assert!(
         matches!(outcome, MergeOutcome::PushFailed { .. }),
