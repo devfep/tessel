@@ -442,8 +442,9 @@ fn submit(claim: ClaimId, fence: Fence) -> ClientMsg {
     }
 }
 
-/// The captured lines with `needle`, once one of them has `proof` in it, or after `LIVE` with what
-/// there is: a line logged by another task can come after the event a test just saw.
+/// The captured lines with `needle`, as soon as one of them has `proof` in it, or after `LIVE` with
+/// what there is: it returns at the first line holding `proof`, so a line logged later is not in it,
+/// and a line logged by another task can come after the event a test just saw.
 async fn lines_until(needle: &str, proof: &str) -> Vec<String> {
     let waited = tokio::time::timeout(LIVE, async {
         loop {

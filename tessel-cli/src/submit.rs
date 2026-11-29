@@ -337,9 +337,12 @@ fn note_entry(text: &str) -> String {
 
 /// The git note for a submitted commit, in the four-line shape `CLAUDE.md` asks for. The intent and
 /// every entry of the other three fields are the agent's own text, shown as data on one line each
-/// (see [`note_entry`]); several entries on one line are joined with `; `.
+/// (see [`note_entry`]; a cut intent is marked too, though `tessel status` shows it unmarked);
+/// several entries on one line are joined with `; `. The joiners are not escaped, so two entries
+/// cannot be told from one entry that holds `; `, nor the `::` of a rejected approach from one
+/// inside the approach: a reader splits on the first of each.
 pub fn note_text(intent: &str, assumptions: &[String], record: &DecisionRecord) -> String {
-    let intent = crate::render::one_line(intent);
+    let intent = note_entry(intent);
     let assumptions: Vec<String> = assumptions.iter().map(|a| note_entry(a)).collect();
     let rejected: Vec<String> = record
         .rejected
