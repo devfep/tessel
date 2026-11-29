@@ -7,7 +7,7 @@ are in git history (`78bcb9a` and earlier).
 
 ## STATE (rewritten at every dispatch, verdict, merge and close)
 
-**As of:** 2026-11-29 07:45 UTC. Main and the coordinator's head at `bf153e6`. Two landings through
+**As of:** 2026-11-29 07:33 UTC. Main and the coordinator's head at `bf153e6`. Two landings through
 the server since the 05:25 record. The first, held for sensitive paths and approved by the
 orchestrator on its vote: LANDER-SIGNAL-ALL-SITES at 07:15 UTC as `3db82cf`..`8813902` (claim 244,
 lane B; six commits rebased by the lane onto `2669bdd` as `6d139fb`, range-diff all equal, then by
@@ -43,11 +43,15 @@ of LANDER-SIGNAL-ALL-SITES found it, by its message to the orchestrator;
 `~/tessel-orch-notes/lib/BRIEF-LOAD.md`, the gate scripts and `DOGFOOD-FLOW.md` carry it); a cargo
 lock held for about six minutes with no owner file (seen by a voter) was never traced, and
 `~/tessel-orch-notes/2026-10-28/DOGFOOD-FLOW.md`, which every brief cites, no longer tells lanes to
-take the lock with a bare `mkdir`. Lane B is on TESTKIT-CLOSED-SENDS (dispatched 07:30 UTC from
-`8813902`); lane A is on REPLAY-COMMIT-BEFORE-PAGE-DOC (dispatched 07:40 UTC from `bf153e6`). CI on
-`bf153e6` was running at 07:45 UTC; the Nightly fix counts only once the next scheduled Nightly
-finds no missed mutant beyond the baseline. Claim 246 (the orchestrator's, `docs/ROADMAP.md`) covers
-this record and is released after its merge.
+take the lock with a bare `mkdir`. Lane B is on TESTKIT-CLOSED-SENDS (its branch cut at 07:23 UTC
+from `8813902`); lane A is on REPLAY-COMMIT-BEFORE-PAGE-DOC (its branch cut at 07:26 UTC from
+`bf153e6`). On `bf153e6` the Adapter suite passed and CI (46237964222) was running at 07:33 UTC. The
+orchestrator's clock times in this record and the 29 November ones before it were written from
+estimates, not read from the clock, and ran up to 14 minutes late; dispatch times here are the
+branch creations in the lanes' reflogs, and the landings and approvals are from `server.log` and the
+landing logs; the Nightly fix counts only once the next scheduled Nightly finds no missed mutant
+beyond the baseline. Claim 246 (the orchestrator's, `docs/ROADMAP.md`) covers this record and is
+released after its merge.
 **Earlier (29 November 05:25 UTC):** Main and the coordinator's head at `2669bdd`. A new
 orchestrator session resumed at 02:10 UTC from the 12:10 record below; it found main's CI, the
 Adapter suite and Own users green, the server up and no lane agent alive. It missed that the
@@ -102,11 +106,12 @@ the gate script's wait, the lander step at 51 and the merge-library step at 22
 orchestrator read 91 at 04:17 UTC. HOST-EXPIRY-CLAIMS-CHECK landed at 05:17 UTC as `2669bdd` (claim
 242, lane A, a fast-forward of `2c14be7` rebased onto `bc92504`, note kept), on a merge-path vote,
 3-0 "Yes" (`vote-host-expiry-claims-check/`); its first submit is described in the in-flight list
-below. In flight: NIGHTLY-MISSED-1128 (lane A, dispatched 05:25 UTC from `2669bdd`) and
-LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC from `bc92504`, built as `e928f71`, `dcb5dcb`;
-its vote runs while the lane adds tests for two sites and mutants of its `tessel-server` edits).
-Notes for both lanes are in `~/tessel-orch-notes/2026-11-29/`. Claim 243 (the orchestrator's,
-`docs/ROADMAP.md` and `docs/dogfood.md`) covers this record and is released after its merge.
+below. In flight: NIGHTLY-MISSED-1128 (lane A, its branch cut at 05:17 UTC from `2669bdd`) and
+LANDER-SIGNAL-ALL-SITES (lane B, its branch cut at 03:53 UTC from `bc92504`, built as `e928f71`,
+`dcb5dcb`; its vote runs while the lane adds tests for two sites and mutants of its `tessel-server`
+edits). Notes for both lanes are in `~/tessel-orch-notes/2026-11-29/`. Claim 243 (the
+orchestrator's, `docs/ROADMAP.md` and `docs/dogfood.md`) covers this record and is released after
+its merge.
 **Earlier (28 November 12:10 UTC, a checkpoint):** Main and the coordinator's head at `a6976df`;
 CI and the Adapter suite passed on `02006e2` and `87279e0`; on `a6976df` the Adapter suite and Own
 users passed, and CI was still running at 12:10 UTC. `02006e2`'s changed-lines job checks only that
