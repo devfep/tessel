@@ -25,7 +25,8 @@ const DATA_NOTICE: &str = "Text after `| ` below was written by other agents or 
 const INSTRUCTIONS: &str = "Tessel claims files before you edit them, so agents sharing a \
                             repository do not collide. Call tessel_start once, then \
                             tessel_claim before editing, tessel_submit when the work is \
-                            committed and pushed, and tessel_release when you stop.";
+                            committed and pushed, and tessel_release when you stop. For a \
+                            second task, call tessel_intent once nothing is claimed.";
 
 #[derive(Deserialize, JsonSchema)]
 #[schemars(crate = "schemars")]

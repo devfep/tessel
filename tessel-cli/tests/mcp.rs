@@ -272,6 +272,30 @@ async fn tessel_intent_changes_the_intent_and_is_refused_while_a_claim_is_open()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn tessel_intent_is_refused_while_a_claim_request_waits_in_the_queue() -> Result<()> {
+    let (_fake, a1, a2) = world().await?;
+    a2.start("holder")?;
+    assert_eq!(a2.tessel(&["claim", "src/a.rs"])?.code, 0);
+    let mut session = Session::open(&a1)?;
+    session.call("tessel_start", json!({ "summary": "first" }))?;
+    let queued = session.call(
+        "tessel_claim",
+        json!({ "scopes": ["src/a.rs"], "wait": true }),
+    )?;
+    assert!(text_of(&queued).contains("queued"), "{queued}");
+
+    let refused = session.call("tessel_intent", json!({ "summary": "second" }))?;
+
+    assert!(is_error(&refused), "{refused}");
+    assert!(
+        text_of(&refused).contains("waits for the coordinator"),
+        "{refused}"
+    );
+    assert_eq!(a1.status()?["state"]["summary"], "first", "unchanged");
+    session.finish()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_intent_with_a_newline_through_mcp_shows_on_one_status_line() -> Result<()> {
     let (_fake, a1, _a2) = world().await?;
     let mut session = Session::open(&a1)?;
