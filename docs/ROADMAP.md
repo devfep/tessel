@@ -59,7 +59,7 @@ run. A fifth: lane B ran the clippy, lander and merge-library steps of LANDER-SI
 pass by hand, outside its gate script's wait, at 51
 (`lane-b/lander-signal-all-sites/REPORT-FIX-1.md`); lanes now run only the gate script, and the
 orchestrator read 91 at 04:17 UTC. In flight: HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, `2c14be7`
-on `fba2ee5`; votes 2 and 3 "Yes", vote 1 waiting; it rebases onto `bc92504` before its submit) and
+on `fba2ee5`; vote 3-0 "Yes"; it rebases onto `bc92504` before its submit) and
 LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC from `bc92504`, built as `e928f71`, `dcb5dcb`;
 its vote runs while the lane adds tests for two sites and mutants of its `tessel-server` edits).
 Notes for both lanes are in `~/tessel-orch-notes/2026-11-29/`. Claim 243 (the orchestrator's,
@@ -649,9 +649,15 @@ lane B `src/coordinator/verifying.rs` (three times), each while the other lane h
 denied lane claimed the file after the holder landed or left it to a follow-up. In flight (votes and
 briefs in `~/tessel-orch-notes/2026-11-29/`):
 - HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, branch task-host-expiry-claims-check, `2c14be7` on
-  `fba2ee5`; merge-path vote: 2 "Yes", 1 waiting; `lane-a/host-expiry-claims-check/`).
+  `fba2ee5`; merge-path vote 3-0 "Yes"; the lane rebases it onto `bc92504` on branch
+  task-host-expiry-claims-check-2, then the submit; `lane-a/host-expiry-claims-check/`).
 - LANDER-SIGNAL-ALL-SITES (lane B, claim 244, branch task-lander-signal-all-sites from `bc92504`,
-  `e928f71`, `dcb5dcb`; its merge-path vote runs while a fix pass adds tests for two sites;
+  `e928f71`, `dcb5dcb`; merge-path vote on `dcb5dcb`: votes 1 "Yes" and 3 "Yes with should-fixes",
+  vote 2 running; fix pass 1 `f1cb581` adds per-site tests for git_read.rs and staged.rs (each fails
+  with the old `exit {:?}` form put back) and ran cargo-mutants on its tessel-server diff (12: 5
+  caught, 7 unviable, none missed), its gate steps run by hand at load 51; still owed: voter 3's
+  `tessel-server/src/landing/sudo.rs:258`, which prints `exit {:?}` for `ps`, and a gate run by the
+  script; then a re-check by the three voters and Linux CI before the submit;
   `lane-b/lander-signal-all-sites/`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
   `ServerMsg::MergeDoubt` with no version bump, against invariant 13); Felix put that to a vote,
