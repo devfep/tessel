@@ -4093,7 +4093,8 @@ fn claims_held_by(kit: &Testkit, agent: &str) -> usize {
 /// holds no claim. The stored claims are the check that holds when a socket drops what it is
 /// sent: a real adapter drops sends to a closed socket (the host still plans them), so a grant to
 /// the dead waiter can leave nothing in `received`, but its scope is then held by `agent`. A test
-/// of a closed or failed waiter ends with this call.
+/// of a closed or failed waiter that releases a held scope ends with this call; the expiry tests
+/// end with `withdrawn_before_grant`, which also needs the stored claims to be empty.
 fn dead_waiter_gone(kit: &Testkit, sock: SocketId, agent: &str) {
     assert_eq!(grants_to(kit, sock), 0, "the closed waiter was granted");
     assert!(!queued(kit, agent), "the closed waiter still waits");
@@ -4264,7 +4265,10 @@ fn host_live_events_below_the_start_of_a_replay_are_never_buffered() {
     });
     kit.execute(without_reads(outputs));
     kit.settle();
-    assert!(replayed_seqs(&kit, watcher).is_empty(), "seq 3 is below 10");
+    assert!(
+        replayed_seqs(&kit, watcher).is_empty(),
+        "nothing below the replay's start is buffered for the watcher"
+    );
 }
 
 #[test]
