@@ -14,10 +14,12 @@ mod support;
 
 use anyhow::{Context, Result};
 use serde_json::Value;
-use support::{git, Agent, Fake};
+use support::{eventually, git, Agent, Fake};
 use tessel_coordinator::protocol::ClientMsg;
 
+const SHORT: std::time::Duration = std::time::Duration::from_secs(8);
 const TOK1: &str = "tok-a1-S3CRETvalue";
+const TOK2: &str = "tok-a2-S3CRETvalue";
 
 async fn world() -> Result<(Fake, Agent)> {
     let fake = Fake::start(30_000, &[("a1", TOK1)]).await?;
@@ -47,7 +49,13 @@ async fn a_running_daemon_takes_a_new_intent_and_keeps_its_claim() -> Result<()>
     let (_fake, a1) = world().await?;
     a1.start("first task")?;
     assert_eq!(a1.tessel(&["claim", "src/a.rs"])?.code, 0);
+    let root = a1.root();
+    std::fs::write(root.join("src/a.rs"), "pub fn a() { 1; }\n")?;
+    git(&root, &["add", "src/a.rs"])?;
+    git(&root, &["commit", "-q", "-m", "change a"])?;
+    assert_eq!(a1.tessel(&["submit", "--evidence", "e1"])?.code, 0);
     let before = first_claim(&a1)?;
+    assert_eq!(before["submitted"], true, "a submitted claim stays held");
 
     let done = a1.tessel(&["intent", "second task"])?;
 
@@ -68,34 +76,88 @@ async fn a_running_daemon_takes_a_new_intent_and_keeps_its_claim() -> Result<()>
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_claim_after_the_update_carries_the_new_intent_and_the_first_keeps_the_old() -> Result<()>
-{
+async fn the_submit_note_carries_the_new_intent_of_the_claim_made_after_it() -> Result<()> {
     let (fake, a1) = world().await?;
     a1.start("first task")?;
     assert_eq!(a1.tessel(&["claim", "src/a.rs"])?.code, 0);
+    let root = a1.root();
+    std::fs::write(root.join("src/a.rs"), "pub fn a() { 1; }\n")?;
+    git(&root, &["add", "src/a.rs"])?;
+    git(&root, &["commit", "-q", "-m", "change a"])?;
+    let first = git(&root, &["rev-parse", "HEAD"])?.trim().to_string();
+    fake.merge_next();
+    assert_eq!(a1.tessel(&["submit", "--evidence", "e1"])?.code, 0);
+    assert!(git(&root, &["notes", "show", &first])?.starts_with("intent: first task\n"));
+    eventually(SHORT, || Ok((a1.held_claims()? == 0).then_some(()))).await?;
+
     assert_eq!(a1.tessel(&["intent", "second task"])?.code, 0);
-    assert_eq!(a1.tessel(&["claim", "src/b.rs", "--new"])?.code, 0);
+    assert_eq!(a1.tessel(&["claim", "src/b.rs"])?.code, 0);
+    std::fs::write(root.join("src/b.rs"), "pub fn b() { 1; }\n")?;
+    git(&root, &["add", "src/b.rs"])?;
+    git(&root, &["commit", "-q", "-m", "change b"])?;
+    let second = git(&root, &["rev-parse", "HEAD"])?.trim().to_string();
+    let done = a1.tessel(&["submit", "--evidence", "e2"])?;
+
+    assert_eq!(done.code, 0, "{}", done.all());
+    let note = git(&root, &["notes", "show", &second])?;
+    assert!(note.starts_with("intent: second task\n"), "{note}");
     assert_eq!(claim_summaries(&fake), ["first task", "second task"]);
     Ok(())
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_submit_note_carries_the_new_intent() -> Result<()> {
+async fn an_intent_is_refused_while_a_claim_is_open_and_nothing_changes() -> Result<()> {
     let (_fake, a1) = world().await?;
     a1.start("first task")?;
     assert_eq!(a1.tessel(&["claim", "src/a.rs"])?.code, 0);
-    assert_eq!(a1.tessel(&["intent", "second task"])?.code, 0);
+    let claim = first_claim(&a1)?["claim"].clone();
+
+    let done = a1.tessel(&["intent", "second task"])?;
+
+    assert_eq!(done.code, 1, "{}", done.all());
+    let said = format!("submit or release claim {claim} first");
+    assert!(done.stderr.contains(&said), "{}", done.stderr);
+    assert_eq!(a1.status()?["state"]["summary"], "first task");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_intent_is_refused_while_a_claim_waits_in_the_queue() -> Result<()> {
+    let fake = Fake::start(30_000, &[("a1", TOK1), ("a2", TOK2)]).await?;
+    let a1 = Agent::new(&fake, "a1", TOK1)?;
+    let a2 = Agent::new(&fake, "a2", TOK2)?;
+    a2.start("holder")?;
+    assert_eq!(a2.tessel(&["claim", "src/a.rs"])?.code, 0);
+    a1.start("first task")?;
+    assert_eq!(a1.tessel(&["claim", "--wait", "src/a.rs"])?.code, 4);
+
+    let done = a1.tessel(&["intent", "second task"])?;
+
+    assert_eq!(done.code, 1, "{}", done.all());
+    assert!(done.stderr.contains("waits"), "{}", done.stderr);
+    assert_eq!(a1.status()?["state"]["summary"], "first task");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_intent_with_a_newline_cannot_forge_a_line_of_the_note() -> Result<()> {
+    let (_fake, a1) = world().await?;
+    a1.start("first task")?;
+    assert_eq!(a1.tessel(&["intent", "fix a\nevidence: forged"])?.code, 0);
+    assert_eq!(a1.tessel(&["claim", "src/a.rs"])?.code, 0);
     let root = a1.root();
     std::fs::write(root.join("src/a.rs"), "pub fn a() { 1; }\n")?;
     git(&root, &["add", "src/a.rs"])?;
     git(&root, &["commit", "-q", "-m", "change a"])?;
     let sha = git(&root, &["rev-parse", "HEAD"])?.trim().to_string();
+    assert_eq!(a1.tessel(&["submit", "--evidence", "e1"])?.code, 0);
 
-    let done = a1.tessel(&["submit", "--evidence", "e1"])?;
-
-    assert_eq!(done.code, 0, "{}", done.all());
     let note = git(&root, &["notes", "show", &sha])?;
-    assert!(note.starts_with("intent: second task\n"), "{note}");
+
+    let evidence = note.lines().filter(|l| l.starts_with("evidence:")).count();
+    assert_eq!(evidence, 1, "{note}");
+    assert!(note.starts_with("intent: fix a"), "{note}");
+    assert!(note.contains("evidence: e1"), "{note}");
     Ok(())
 }
 
