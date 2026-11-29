@@ -416,17 +416,14 @@ fn land_with_a_fetched_tip_that_is_not_the_head_asks_main_before_giving_up() {
     assert_eq!(merged_head(&landed), Some(&head), "main holds the head");
 }
 
-/// Real git, except that every command with `word` among its arguments is a real child killed by
+/// Real git, except that every command with all of `words` among its arguments is a real child killed by
 /// SIGKILL: no exit code, signal 9.
-struct KillsOn(&'static str);
+struct KillsOn(&'static [&'static str]);
 
 impl GitRunner for KillsOn {
     fn run(&self, command: &GitCommand) -> Result<GitOutput, RunError> {
-        if !command
-            .argv
-            .iter()
-            .any(|arg| arg.to_string_lossy() == self.0)
-        {
+        let has = |word: &str| command.argv.iter().any(|arg| arg.to_string_lossy() == word);
+        if !self.0.iter().all(|word| has(word)) {
             return SystemRunner.run(command);
         }
         let mut killed = command.clone();
@@ -439,8 +436,13 @@ impl GitRunner for KillsOn {
 fn a_candidate_read_by_a_git_killed_by_a_signal_names_the_signal() {
     let repos = Repos::new();
     let head = new_head(&repos);
-    let error = read_candidate(repos.git(), &KillsOn("ls-remote"), &remote(&repos), &head)
-        .expect_err("the read fails");
+    let error = read_candidate(
+        repos.git(),
+        &KillsOn(&["ls-remote"]),
+        &remote(&repos),
+        &head,
+    )
+    .expect_err("the read fails");
     assert!(error.to_string().contains("killed by signal 9"), "{error}");
 }
 
@@ -452,7 +454,7 @@ fn a_candidate_push_by_a_git_killed_by_a_signal_names_the_signal() {
     let workspace = repos.clone_of_work();
     let error = push_candidate(
         repos.git(),
-        &KillsOn("push"),
+        &KillsOn(&["push"]),
         &ports,
         &workspace,
         &remote(&repos),
@@ -468,7 +470,7 @@ fn a_land_whose_clone_of_main_is_killed_by_a_signal_names_the_signal() {
     let head = new_head(&repos);
     let ports = LocalPorts::new(&repos);
     let error = repos
-        .land_candidate_with(&KillsOn("clone"), &ports, &head)
+        .land_candidate_with(&KillsOn(&["clone"]), &ports, &head)
         .expect_err("the clone fails");
     assert!(error.to_string().contains("killed by signal 9"), "{error}");
 }
@@ -480,7 +482,7 @@ fn a_land_whose_look_for_the_head_is_killed_by_a_signal_names_the_signal() {
     repos.set_candidate(head.as_str(), &head);
     let ports = LocalPorts::new(&repos);
     let error = repos
-        .land_candidate_with(&KillsOn("--quiet"), &ports, &head)
+        .land_candidate_with(&KillsOn(&["--verify", "--quiet"]), &ports, &head)
         .expect_err("the look fails");
     assert!(error.to_string().contains("killed by signal 9"), "{error}");
 }

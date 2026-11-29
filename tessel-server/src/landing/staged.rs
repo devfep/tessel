@@ -41,8 +41,8 @@ impl Inner {
                 Ok(CandidateTreeOutcome::Fetched(tree)) => tree,
                 Ok(CandidateTreeOutcome::Failed(output)) => {
                     let note = quote(&output.stderr, MAX_LOGGED_CHARS);
-                    let exit = output.exit_code;
-                    tracing::warn!(repo, ?exit, note, "the candidate was not fetched");
+                    let exit = output.describe_exit();
+                    tracing::warn!(repo, exit, note, "the candidate was not fetched");
                     return CallAnswer::Unknown;
                 }
                 Err(CloneError::TestTreeNotAtHead { .. }) => return missing(&repo, &head),

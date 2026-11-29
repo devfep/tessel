@@ -35,6 +35,20 @@ impl GitOutput {
     pub fn success(&self) -> bool {
         self.exit_code == Some(0)
     }
+
+    /// How the process ended, for a report: "exit code 3", "killed by signal 9".
+    pub fn describe_exit(&self) -> String {
+        describe_exit(self.exit_code, self.signal)
+    }
+}
+
+/// How a process ended, from its exit code and the signal that ended it.
+pub fn describe_exit(exit_code: Option<i32>, signal: Option<i32>) -> String {
+    match (exit_code, signal) {
+        (Some(code), _) => format!("exit code {code}"),
+        (None, Some(signal)) => format!("killed by signal {signal}"),
+        (None, None) => "ended without an exit code".to_owned(),
+    }
 }
 
 #[derive(Debug, thiserror::Error)]

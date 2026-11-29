@@ -34,10 +34,10 @@ fn porcelain_ref_lines(output: &GitOutput) -> String {
     lines.join("\n").chars().take(MAX_LOGGED_CHARS).collect()
 }
 
-fn git_note(output: &GitOutput) -> String {
+pub(super) fn git_note(output: &GitOutput) -> String {
     format!(
-        "exit {:?}, stderr {}",
-        output.exit_code,
+        "{}, stderr {}",
+        output.describe_exit(),
         quote(&output.stderr, MAX_LOGGED_CHARS)
     )
 }
