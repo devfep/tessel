@@ -553,7 +553,6 @@ impl Coordinator {
         (base, head): (CommitId, CommitId),
         now_ms: u64,
     ) -> Vec<Effect> {
-        let claim = flight.claim;
         let Some(work) = held.work.clone() else {
             return Vec::new();
         };
