@@ -1839,15 +1839,34 @@ fn waited_in_doubt_at_prepare(seed: u64) -> bool {
     let mut sim = Sim::new(traffic_config(), Variant::Correct);
     sim.inject_merge_faults(seed);
     let mut traffic = sim::traffic::Traffic::new(seed);
-    for _ in 0..sim::STEPS {
-        traffic.step(&mut sim);
+    let at_prepare_in_doubt = |sim: &Sim| {
         let state: serde_json::Value = sim
             .store()
             .state()
             .and_then(|text| serde_json::from_str(text).ok())
             .unwrap_or(serde_json::Value::Null);
         let flight = &state["merge_in_flight"];
-        if flight["stage"]["stage"] == "prepare" && flight["doubt_since_ms"].is_u64() {
+        flight["stage"]["stage"] == "prepare" && flight["doubt_since_ms"].is_u64()
+    };
+    for _ in 0..sim::STEPS {
+        traffic.step(&mut sim);
+        if at_prepare_in_doubt(&sim) {
+            return true;
+        }
+    }
+    // A run whose git changes plays out its doubt after the traffic (`sim::DRAIN_STEPS`).
+    let drain = if sim::lander::git_change_mode(seed) {
+        sim::DRAIN_STEPS
+    } else {
+        0
+    };
+    for _ in 0..drain {
+        if sim.wake().is_none() {
+            break;
+        }
+        sim.jump_to_wake();
+        sim.quiet();
+        if at_prepare_in_doubt(&sim) {
             return true;
         }
     }

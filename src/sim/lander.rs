@@ -1240,8 +1240,8 @@ mod tests {
         );
         for seed in (0..60).filter(|seed| !git_change_mode(*seed)) {
             let (lander, first, second, _) = second_prepare_after_a_doubted_land(seed);
-            assert!(lander.faults().get("git_changed").is_none(), "seed {seed}");
-            if lander.faults().get("pushed_to_main").is_none() {
+            assert!(!lander.faults().contains_key("git_changed"), "seed {seed}");
+            if !lander.faults().contains_key("pushed_to_main") {
                 assert_eq!(first, second, "seed {seed} changed its git");
             }
         }
@@ -1334,7 +1334,6 @@ mod tests {
                     .is_some_and(Chaos::changing_git)
                     .then_some((lander, base, head))
             })
-            .map(|(lander, base, head)| (lander, base, head))
             .unwrap_or_else(|| unreachable!("no seed is changing its git after one Land"));
         for id in 10..300 {
             lander.plan(&call(id, land(&base, &head)), 0);
