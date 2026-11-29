@@ -2704,7 +2704,7 @@ fn a_full_list_of_kept_heads_makes_a_prepare_of_a_new_head_wait() {
     let effects = c.merge_outcome(prepare.id, &new_head, NOW + 60_000);
     assert!(!rejected(&effects));
     let next = c.begin_merge(retry_at(&c, claim)).expect("goes on");
-    assert_eq!(next.stage, MergeStage::Prepare, "no Test of a fifth head");
+    assert_eq!(next.stage, MergeStage::Prepare, "no Test of a sixth head");
     assert_eq!(kept(&c, claim).len(), 4, "nothing is dropped");
 }
 

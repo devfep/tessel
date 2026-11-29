@@ -73,7 +73,8 @@ impl std::fmt::Display for NoLandInDoubt {
 impl std::error::Error for NoLandInDoubt {}
 
 /// Most earlier heads one doubt keeps: a new head needs a rebase at the same base that differs,
-/// that is, a change of git, so the bound is generous. A `Prepared` of a fifth head waits.
+/// that is, a change of git, so the bound is generous. With four kept besides the doubted
+/// head, a `Prepared` of a sixth head waits.
 pub(super) const MAX_KEPT_LANDS: usize = 4;
 
 /// Record that an attempt may have landed. The first baseline is kept through later doubts: a
