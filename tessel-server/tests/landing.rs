@@ -1279,6 +1279,36 @@ async fn land_from_a_stale_base_is_unknown_and_leaves_the_ref() -> TestResult {
 }
 
 #[tokio::test]
+async fn a_push_to_main_the_host_declines_is_one_rule_refusal_after_one_test_run() -> TestResult {
+    let repos = Repos::new();
+    let before = repos.main_head();
+    let commit = repos.fork_commit(&[("src/a.rs", "two\n")]);
+    let hook = repos.main.join("hooks/pre-receive");
+    std::fs::write(
+        &hook,
+        "#!/bin/sh\nwhile read old new ref; do\n  case \"$ref\" in refs/heads/main) \
+         echo 'remote: declined' >&2; exit 1;; esac\ndone\n",
+    )?;
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755))?;
+    let runner = passing();
+    let landing = landing(&repos, "landing-land-declined", runner.clone());
+
+    let answer = merge(&landing, &commit, whole_repo()).await;
+
+    let CallAnswer::Refused {
+        refusal: Refusal::Rule { rule, message },
+    } = answer
+    else {
+        return Err(format!("expected a rule refusal, got {answer:?}").into());
+    };
+    assert_eq!(rule, RuleKind::ProtectedRef);
+    assert!(message.contains("remote: declined"), "{message}");
+    assert_eq!(repos.main_head(), before, "main was not written");
+    assert_eq!(runner.runs(), 1, "the tests ran once");
+    Ok(())
+}
+
+#[tokio::test]
 async fn test_runs_with_no_clone_of_main_and_no_credential_in_the_request_or_tree() -> TestResult {
     let repos = Repos::new();
     let commit = repos.fork_commit(&[("src/a.rs", "two\n")]);

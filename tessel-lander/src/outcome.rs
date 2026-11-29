@@ -25,6 +25,9 @@
 //! Infrastructure (never counts for or against anything; the attempt did not finish): `Clone`,
 //! `GitFailed`, `Install`, `Timeout` and `PushFailed`.
 //!
+//! `PushRefused` is the one push failure that is a fact about the update, not the attempt: the
+//! host declined it while main stayed at the base.
+//!
 //! Every `stdout` and `stderr` in a result comes from the repo or from git and is untrusted data.
 
 use crate::run::GitOutput;
@@ -183,6 +186,14 @@ pub enum MergeOutcome {
     },
     /// The push did not move main and main did not move either.
     PushFailed {
+        base: Sha,
+        head: Sha,
+        result: GitOutput,
+    },
+    /// The push did not move main, main reads back at the base, and git's own `--porcelain` line
+    /// for main is `[remote rejected]`: the git host's receive side declined the update. Nothing
+    /// is known of why (a rule, a hook, a host fault), and the reason text is never read.
+    PushRefused {
         base: Sha,
         head: Sha,
         result: GitOutput,

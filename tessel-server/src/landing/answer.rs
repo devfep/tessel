@@ -93,6 +93,7 @@ pub fn prepare_answer(repo: &str, outcome: MergeOutcome) -> CallAnswer {
         | MergeOutcome::TestsFailed { .. }
         | MergeOutcome::Install { .. }
         | MergeOutcome::Timeout { .. }
+        | MergeOutcome::PushRefused { .. }
         | MergeOutcome::CandidateMissing
         | MergeOutcome::HeadNotOnBase { .. } => {
             infrastructure(repo, "prepare", "an outcome of another call")
@@ -125,7 +126,9 @@ pub fn land_answer(repo: &str, outcome: MergeOutcome) -> CallAnswer {
         }
         MergeOutcome::Clone { result } => infrastructure(repo, "clone", &git_note(&result)),
         MergeOutcome::GitFailed { result } => infrastructure(repo, "git", &git_note(&result)),
-        MergeOutcome::PushFailed { result, .. } => infrastructure(repo, "push", &git_note(&result)),
+        MergeOutcome::PushFailed { result, .. } | MergeOutcome::PushRefused { result, .. } => {
+            infrastructure(repo, "push", &git_note(&result))
+        }
         // The rebase, the coverage check, the gate and the tests belong to `Prepare` and `Test`.
         MergeOutcome::AlreadyMerged { .. }
         | MergeOutcome::Conflict { .. }
@@ -176,6 +179,7 @@ pub fn trial_answer(report: &TrialReport) -> CallAnswer {
 
 #[cfg(test)]
 mod tests {
+    use tessel_coordinator::merge::RuleKind;
     use tessel_lander::outcome::StepOutcome;
 
     use super::*;
@@ -294,6 +298,36 @@ mod tests {
             let shown = format!("{outcome:?}");
             assert_eq!(land_answer("r", outcome), CallAnswer::Unknown, "{shown}");
         }
+    }
+
+    #[test]
+    fn a_push_the_host_declined_is_a_rule_refusal_whose_message_is_bounded_and_not_read() {
+        let long = format!("remote: {}", "x".repeat(MAX_LOGGED_CHARS * 2));
+        let refused_push = |stderr: &str| MergeOutcome::PushRefused {
+            base: sha('a'),
+            head: sha('b'),
+            result: GitOutput {
+                stderr: stderr.to_string(),
+                ..git_output()
+            },
+        };
+        let CallAnswer::Refused {
+            refusal: Refusal::Rule { rule, message },
+        } = land_answer("r", refused_push(&long))
+        else {
+            unreachable!("a declined push is a rule refusal");
+        };
+        assert_eq!(rule, RuleKind::ProtectedRef);
+        assert_eq!(message.chars().count(), MAX_LOGGED_CHARS);
+        assert!(message.starts_with("remote: x"), "{message}");
+        let short = land_answer("r", refused_push("remote: no"));
+        assert_eq!(
+            short,
+            refused(Refusal::Rule {
+                rule: RuleKind::ProtectedRef,
+                message: "remote: no".to_string()
+            })
+        );
     }
 
     #[test]
