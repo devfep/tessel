@@ -145,10 +145,11 @@ fn repository_of<'a>(
 /// The operator's answer for a `Land` in doubt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
-    /// The `Land`'s journaled head is on main. The head is the one the operator checked; the
-    /// answer is refused unless it is the journaled one.
+    /// A head of the doubt is on main: the one the `Land` journaled or a kept earlier head. The
+    /// head is the one the operator checked; the answer is refused unless it is one of those.
     Landed { head: String },
-    /// The head is not on main, or the operator cannot tell: the claim goes back to `Prepare`.
+    /// The journaled head is not on main, or the operator cannot tell: it is dropped. The claim
+    /// stays in doubt while kept earlier heads remain, and goes back to `Prepare` once none is.
     NotLanded,
 }
 
@@ -160,7 +161,7 @@ pub struct Resolved {
     pub landed: bool,
     /// The main the settled `Land` leased.
     pub base: String,
-    /// The head the settled `Land` journaled.
+    /// The head the answer settled: the journaled one, or the kept earlier head named.
     pub head: String,
     /// Events the answer appended to the repository's log.
     pub events: usize,
@@ -183,10 +184,11 @@ impl Resolved {
 
 /// Settle the `Land` of `claim` that is in doubt, offline: take the store directory's lock (so a
 /// running server refuses it), load the stored core, feed it the answer a `Reconcile` would have
-/// given (`Answer::Landed`: the head is on main, and the head given must be the journaled one;
-/// otherwise it is not and the claim goes back to `Prepare`) and store the result with its events
-/// in one transaction. The core's rules still apply: it refuses a claim with no `Land` in flight,
-/// and nothing is written then.
+/// given (`Answer::Landed`: the head is on main, and the head given must be the journaled one or a
+/// kept earlier one; otherwise the journaled head is dropped, and the claim goes back to `Prepare`
+/// only when no kept head is left to ask about: `Resolved::heads_left`) and store the result with
+/// its events in one transaction. The core's rules still apply: it refuses a claim with no
+/// `Land` in flight, and nothing is written then.
 pub fn resolve(
     config: &Config,
     (tenant, repo): (Option<&str>, Option<&str>),

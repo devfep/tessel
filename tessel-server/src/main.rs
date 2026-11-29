@@ -86,12 +86,15 @@ enum AdminCommand {
         /// The repository.
         #[arg(long, requires = "tenant")]
         repo: Option<String>,
-        /// The head of the claim's `Land`, which you checked is on main: the claim merges, from
-        /// the base its `Land` leased. Refused unless it is the head the `Land` journaled.
+        /// A head of the claim's doubt that you checked is on main: the claim merges, from the
+        /// base its `Land` leased. Refused unless it is the head the `Land` journaled or a kept
+        /// earlier head, which the refusal lists.
         #[arg(long, value_name = "HEAD")]
         landed: Option<String>,
-        /// The head is not on main, or you cannot tell: the claim goes back to `Prepare`, which is
-        /// safe whatever main is, since a work main already holds is answered as merged.
+        /// The journaled head is not on main, or you cannot tell: it is dropped. While kept earlier
+        /// heads remain the claim stays in doubt (the output says how many are left) and the next
+        /// is asked at the server's start; with none left the claim goes back to `Prepare`, which
+        /// is safe whatever main is, since a work main already holds is answered as merged.
         #[arg(long)]
         not_landed: bool,
     },
