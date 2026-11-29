@@ -1263,13 +1263,15 @@ fn declined_plan(stdout: &str) -> Plan {
 
 #[test]
 fn reports_push_refused_when_git_marks_the_push_to_main_rejected_and_main_is_at_the_base() {
-    let stdout = declined_line(&head(), "refs/heads/main");
-    let harness = Harness::new(declined_plan(&stdout));
-    let outcome = merge(&harness, &whole_repo());
-    assert!(
-        matches!(outcome, MergeOutcome::PushRefused { ref base, .. } if *base == self::base()),
-        "{outcome:?}"
-    );
+    let alone = format!("!\t{}:refs/heads/main\t[remote rejected]\n", head());
+    for stdout in [declined_line(&head(), "refs/heads/main"), alone] {
+        let harness = Harness::new(declined_plan(&stdout));
+        let outcome = merge(&harness, &whole_repo());
+        assert!(
+            matches!(outcome, MergeOutcome::PushRefused { ref base, .. } if *base == self::base()),
+            "{stdout:?}: {outcome:?}"
+        );
+    }
 }
 
 #[test]
@@ -1278,8 +1280,10 @@ fn a_rejected_line_for_another_sha_or_another_ref_is_not_a_decline_of_this_push(
         declined_line(&racer(), "refs/heads/main"),
         declined_line(&head(), "refs/heads/other"),
         declined_line(&head(), "refs/heads/main2"),
-        "!\tx:y\t[rejected] (stale info)\n".to_owned(),
-        format!("!\t{}:refs/heads/main\t[remote rejectedX]\n", head()),
+        format!("!\t{}:refs/heads/main\t[rejected] (stale info)\n", head()),
+        format!("!\t{}:refs/heads/main\t[remote failure]\n", head()),
+        format!("!\t{}:refs/heads/main\t[remote rejected]x\n", head()),
+        format!(" \t{}:refs/heads/main\t[remote rejected]\n", head()),
     ] {
         let harness = Harness::new(declined_plan(&stdout));
         let outcome = merge(&harness, &whole_repo());
