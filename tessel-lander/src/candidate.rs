@@ -86,7 +86,7 @@ pub fn read_candidate(
     if !output.success() {
         return Err(port(
             "read the candidate ref",
-            format!("git ls-remote exited {:?}", output.exit_code),
+            format!("git ls-remote ended: {}", output.describe_exit()),
         ));
     }
     Ok(parse_listing(&output.stdout)
@@ -113,7 +113,7 @@ pub fn push_candidate(
     } else {
         Err(port(
             "push the candidate ref",
-            format!("git push exited {:?}", output.exit_code),
+            format!("git push ended: {}", output.describe_exit()),
         ))
     }
 }
@@ -155,7 +155,7 @@ pub fn sweep_candidates(
     if !output.success() {
         return Err(port(
             "list the candidate refs",
-            format!("git ls-remote exited {:?}", output.exit_code),
+            format!("git ls-remote ended: {}", output.describe_exit()),
         ));
     }
     let mut removed = 0;
@@ -187,7 +187,7 @@ fn main_holds(ctx: &MergeContext<'_>, head: &Sha) -> Result<bool, MergeError> {
         CloneOutcome::Failed(output) => {
             return Err(port(
                 "clone main",
-                format!("git clone exited {:?}", output.exit_code),
+                format!("git clone ended: {}", output.describe_exit()),
             ))
         }
     };
@@ -201,7 +201,12 @@ fn holds_in(ctx: &MergeContext<'_>, workspace: &Workspace, head: &Sha) -> Result
     match known.exit_code {
         Some(0) => {}
         Some(1) => return Ok(false),
-        Some(_) | None => return Err(port("look for the head", "git rev-parse failed")),
+        Some(_) | None => {
+            return Err(port(
+                "look for the head",
+                format!("git rev-parse failed ({})", known.describe_exit()),
+            ))
+        }
     }
     let answer = ctx.runner.run(&ctx.git.on_main_command(workspace, head))?;
     match answer.exit_code {
@@ -209,7 +214,10 @@ fn holds_in(ctx: &MergeContext<'_>, workspace: &Workspace, head: &Sha) -> Result
         Some(1) => Ok(false),
         Some(_) | None => Err(port(
             "check ancestry",
-            "git merge-base --is-ancestor failed",
+            format!(
+                "git merge-base --is-ancestor failed ({})",
+                answer.describe_exit()
+            ),
         )),
     }
 }

@@ -11,7 +11,8 @@ use tessel_lander::run::{run, GitRunner, SystemRunner};
 use tessel_lander::types::Sha;
 use tessel_lander::workspace::{clone_main, CloneOutcome};
 
-use super::names::{quote, MAX_LOGGED_CHARS};
+use super::answer::git_note;
+use super::names::quote;
 
 const LS_REMOTE_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -52,14 +53,7 @@ pub fn read_branch(git: &Git, remote: &str, branch: &str) -> Result<Option<Sha>,
     let command = ls_remote_command(git, remote, &reference);
     let output = run(&command).map_err(|error| failed("cannot run git ls-remote", error))?;
     if !output.success() {
-        return Err(failed(
-            "git ls-remote did not succeed",
-            format!(
-                "exit {:?}, stderr {}",
-                output.exit_code,
-                quote(&output.stderr, MAX_LOGGED_CHARS)
-            ),
-        ));
+        return Err(failed("git ls-remote did not succeed", git_note(&output)));
     }
     for line in output.stdout.lines() {
         if let Some((sha, name)) = line.split_once('\t') {
@@ -87,14 +81,7 @@ pub fn main_and_ancestors(
     let workspace = match clone_main(git, &SystemRunner, &sources, clone_dir) {
         Ok(CloneOutcome::Cloned(workspace)) => workspace,
         Ok(CloneOutcome::Failed(output)) => {
-            return Err(failed(
-                "cannot clone main",
-                format!(
-                    "exit {:?}, stderr {}",
-                    output.exit_code,
-                    quote(&output.stderr, MAX_LOGGED_CHARS)
-                ),
-            ))
+            return Err(failed("cannot clone main", git_note(&output)))
         }
         Err(error) => return Err(failed("cannot clone main", error)),
     };
@@ -112,12 +99,7 @@ pub fn main_and_ancestors(
             Some(0) => {}
             // A commit main's history does not hold cannot be an ancestor of main.
             Some(1) => continue,
-            Some(_) | None => {
-                return Err(failed(
-                    "git rev-parse did not answer",
-                    quote(&known.stderr, MAX_LOGGED_CHARS),
-                ))
-            }
+            Some(_) | None => return Err(failed("git rev-parse did not answer", git_note(&known))),
         }
         let answer = SystemRunner
             .run(&git.on_main_command(&workspace, commit))
@@ -128,7 +110,7 @@ pub fn main_and_ancestors(
             Some(_) | None => {
                 return Err(failed(
                     "git merge-base --is-ancestor did not answer",
-                    quote(&answer.stderr, MAX_LOGGED_CHARS),
+                    git_note(&answer),
                 ))
             }
         }

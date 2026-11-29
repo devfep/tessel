@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use tessel_lander::git::GitCommand;
-use tessel_lander::run::{run, RunError};
+use tessel_lander::run::{describe_exit, run, RunError};
 
 /// 16 MiB, written out so a change to the limit is a change to this test.
 const LIMIT: usize = 16_777_216;
@@ -295,4 +295,13 @@ fn a_timed_out_command_is_reaped_not_left_a_zombie() {
         started.elapsed()
     );
     assert_gone(&pid_file);
+}
+
+#[test]
+fn a_report_names_the_exit_code_or_the_signal_and_never_a_bare_none() {
+    assert_eq!(describe_exit(Some(3), None), "exit code 3");
+    assert_eq!(describe_exit(None, Some(9)), "killed by signal 9");
+    assert_eq!(describe_exit(None, None), "ended without an exit code");
+    let killed = run(&sh("kill -9 $$")).expect("sh runs");
+    assert_eq!(killed.describe_exit(), "killed by signal 9");
 }
