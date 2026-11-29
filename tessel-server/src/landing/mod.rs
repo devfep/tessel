@@ -31,7 +31,7 @@ use tessel_coordinator::host::call::{Call, CallAnswer, Refusal, Request};
 use tessel_coordinator::merge::RuleKind;
 use tessel_coordinator::protocol::{AgentId, CommitId, ScopeClaim};
 use tessel_lander::candidate::{push_candidate, sweep_candidates};
-use tessel_lander::git::{CommandError, Git, MergeSources, MAIN_BRANCH};
+use tessel_lander::git::{CommandError, Git, MergeSources, VersionChange, MAIN_BRANCH};
 use tessel_lander::merge::{
     prepare as merge_prepare, MergeContext, MergePolicy, MergeRequest, Prepared,
 };
@@ -48,6 +48,7 @@ use crate::repo::{BoxFuture, CallPort};
 use answer::{commit_id, prepare_answer};
 use deadline::Stop;
 use git_read::read_branch;
+use names::{quote, MAX_LOGGED_CHARS};
 use ports::Ports;
 use staged::unfinished;
 use workdir::CallDir;
@@ -415,7 +416,9 @@ impl Inner {
             scopes,
             policy: MergePolicy::Submission,
         };
-        let ready = match merge_prepare(&ctx, &ports, &request) {
+        let prepared = merge_prepare(&ctx, &ports, &request);
+        self.log_git_version_change(&repo);
+        let ready = match prepared {
             Ok(Prepared::Ready(ready)) => ready,
             Ok(Prepared::Done(outcome)) => return prepare_answer(&repo, outcome),
             Err(error) => return unfinished(&repo, "prepare", &error),
@@ -435,6 +438,21 @@ impl Inner {
         CallAnswer::Prepared {
             base: commit_id(&ready.base),
             head: commit_id(&ready.head),
+        }
+    }
+}
+
+impl Inner {
+    /// Logs, once, that the lander's git is not the version the last check saw. The text is git's
+    /// own output, bounded by the lander and quoted here.
+    fn log_git_version_change(&self, repo: &str) {
+        if let Some(VersionChange { was, now }) = self.git.take_version_change() {
+            tracing::warn!(
+                repo,
+                was = %quote(&was, MAX_LOGGED_CHARS),
+                now = %quote(&now, MAX_LOGGED_CHARS),
+                "git version changed"
+            );
         }
     }
 }

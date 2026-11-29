@@ -54,8 +54,8 @@ const CLONE_TIMEOUT: Duration = Duration::from_secs(60);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 /// The timeout of the quick local commands (base, verify, merge-base, diff, head, show).
 pub const LOCAL_TIMEOUT: Duration = Duration::from_secs(6);
-/// Upper bound on the quick local git commands of one merge, the version check among them; the
-/// time budget is sized from it.
+/// Upper bound on the quick local git commands of one merge, the version check among them. The
+/// tests hold a merge to it; nothing else reads it.
 pub const LOCAL_GIT_COMMANDS_MAX: usize = 9;
 const REBASE_TIMEOUT: Duration = Duration::from_secs(30);
 const TEST_TREE_TIMEOUT: Duration = Duration::from_secs(30);
