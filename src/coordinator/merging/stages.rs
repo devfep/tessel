@@ -1331,6 +1331,47 @@ fn a_prepare_of_the_doubted_pair_goes_straight_to_land_and_landed_merges_the_wor
     assert_eq!(merged_span(&effects), Some(span));
 }
 
+fn the_doubted_head() -> MergeStage {
+    MergeStage::Reconcile {
+        base: commit(OLD),
+        head: commit(HEAD),
+    }
+}
+
+#[test]
+fn a_move_of_main_at_a_land_of_another_head_asks_whether_the_doubted_head_landed() {
+    let (mut c, claim, _, prepare) = doubted_prepare();
+    let test = next_after(&mut c, &prepare, &prepared_other_head());
+    let land = next_after(&mut c, &test, &MergeOutcome::Tested {});
+    assert_eq!(stage_pair(&land), (commit(OLD), commit(MOVED)));
+    let effects = c.merge_outcome(land.id, &MergeOutcome::MainMoved {}, NOW + 20_000);
+    assert!(!rejected(&effects));
+    let work_now = work(&c, claim);
+    assert!(work_now.in_doubt, "the doubt is not ended unasked");
+    assert_eq!(work_now.moved, 0, "nothing is counted before the answer");
+    let reconcile = due_reconcile(&mut c, claim);
+    assert_eq!(reconcile.stage, the_doubted_head());
+    let effects = c.reconcile_outcome(reconcile.id, &Reconciliation::Landed, NOW + 20_001);
+    assert_eq!(merged_span(&effects).map(|span| span.1), Some(commit(HEAD)));
+}
+
+#[test]
+fn a_prepare_on_another_base_asks_whether_the_doubted_head_landed_before_the_doubt_ends() {
+    let (mut c, claim, _, prepare) = doubted_prepare();
+    let effects = c.merge_outcome(prepare.id, &prepared_on_moved_main(), NOW + 20_000);
+    assert!(!rejected(&effects));
+    assert_eq!(doubt_notices(&effects), vec![], "the doubt is not ended");
+    assert!(work(&c, claim).in_doubt);
+    let reconcile = due_reconcile(&mut c, claim);
+    assert_eq!(reconcile.stage, the_doubted_head());
+    let at_moved = Reconciliation::NotLanded {
+        main: Some(commit(MOVED)),
+    };
+    let effects = c.reconcile_outcome(reconcile.id, &at_moved, NOW + 20_001);
+    assert_eq!(doubt_notices(&effects), vec![(claim, None)], "now it ends");
+    assert!(!work(&c, claim).in_doubt);
+}
+
 #[test]
 fn a_prepare_of_the_same_base_and_another_head_is_tested_and_keeps_the_doubt() {
     let (mut c, claim, _, prepare) = doubted_prepare();
