@@ -409,10 +409,10 @@ fn control_objects_wiped_from_the_workspace_fail_the_push() {
 
     let outcome = land_after_planting(&scene, wipe_objects);
 
-    // The remote cannot unpack the pack the wiped workspace sends, and git marks that ref
-    // `[remote rejected]`, so this is a refused push, not an unreachable one.
+    // The remote's `[remote rejected] (unpacker error)` comes from the workspace's own damage, so
+    // it is infrastructure, not a decline by the host.
     assert!(
-        matches!(outcome, MergeOutcome::PushRefused { .. }),
+        matches!(outcome, MergeOutcome::PushFailed { .. }),
         "{outcome:?}"
     );
     assert_eq!(scene.repos.main_head(), scene.base);
