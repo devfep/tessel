@@ -147,6 +147,7 @@ pub fn land_answer(repo: &str, outcome: MergeOutcome) -> CallAnswer {
                 %base,
                 %head,
                 line = %quote(&message, MAX_LOGGED_CHARS),
+                note = %git_note(&result),
                 "the git host declined the push to main"
             );
             refused(Refusal::Rule {
