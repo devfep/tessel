@@ -879,8 +879,8 @@ commits use his GitHub noreply address.
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); LAND-DOUBTED-HEADS-KEPT (lane A,
-building; a vote) and NOTE-FIELDS-ONE-LINE (lane B, building; a review), then ADAPTER-PANIC-LOG-RACE
-(lane B, queued), DAEMON-INTENT-MCP and SIM-LAND-DOUBTED-OTHER-HEAD; LANE-GATE-MUTANTS' other half
+fix pass after a 2-1 "No" vote; a re-check by the same voters), then KEPT-HEADS-CAP-WARN,
+DAEMON-INTENT-MCP, SIM-LAND-DOUBTED-OTHER-HEAD and NOTE-FIELDS-NITS; LANE-GATE-MUTANTS' other half
 (the orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with
 the dogfood upgrade (which brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the
 doubted-head fixes to the deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the
@@ -2463,6 +2463,27 @@ Lane B:
   `MAX_MAIN_MOVED` rejects (by VOTE-1's bound probe); a forgotten late head reaches that path, so
   while this row is open it can end in that rejection. Done: a unit test with two doubted heads, the
   earlier one landing late, answers `Landed` and fails without the change.
+- [ ] **KEPT-HEADS-CAP-WARN** — S, `src/coordinator` (the cap's wait, `prepared` in `merging.rs`)
+  and `src/host` (the doubt line), both sensitive: a vote; from LAND-DOUBTED-HEADS-KEPT's votes (29
+  November, VOTE-1, VOTE-2 and VOTE-3 in
+  `~/tessel-orch-notes/2026-11-29/vote-land-doubted-heads-kept/`). In that row's build a doubted
+  claim keeps at most four earlier heads (`earlier_lands`); a `Prepare` of a fifth head waits, and
+  while main stays at the base the claim loops `Prepare`, backoff, `Prepare` and holds the merge
+  queue with no log line. That keeps CORE-LATE-LAND (nothing is rejected), and `tessel-server admin
+  resolve` ends it, but nothing says it is waiting. Log a WARN naming the claim and its kept heads
+  when a `Prepare` waits at the cap, and list the kept heads in the host's doubt line. Until this
+  lands, a claim whose `Prepare` keeps waiting while in doubt needs an operator: list its kept heads
+  with the runbook query and answer each with `admin resolve`; `docs/dogfood.md` gets that line,
+  with the query's `earlier_lands` column, when LAND-DOUBTED-HEADS-KEPT lands (not before: the field
+  is not on main). Done: a test that a fifth head's waiting `Prepare` logs the WARN, and one that
+  the doubt line lists the kept heads.
+- [ ] **NOTE-FIELDS-NITS** — S, CLI and a test doc; from NOTE-FIELDS-ONE-LINE's and
+  ADAPTER-PANIC-LOG-RACE's reviews (29 November). The intent is cut by `one_line` at 500 characters
+  with no `...[cut]` mark (`tessel-cli/src/submit.rs` ~342), unlike the other note entries;
+  `note_text`'s doc should say that entries joined with `; ` cannot be told from one entry that
+  holds `; `, nor `::` inside a rejected approach; and `lines_until`'s doc
+  (`tessel-server/tests/adapter_faults.rs`) should say it returns at the first line holding its
+  needle. Done: a test that a cut intent ends `...[cut]`.
 - [x] **GIT-VERSION-IN-DOUBT** (`7ae2fd8`..`8282d2a`, landed by the server 29 November; merge-path
   vote 3-0 "No (must-fix)", fix pass 1, re-check 3-0 "Yes" on `3941a93`;
   `~/tessel-orch-notes/2026-11-29/vote-git-version-in-doubt/`; as built: the floor is 2.34,
@@ -2485,9 +2506,12 @@ Lane B:
   wired in this row's build and no half waits; the design, its review, the lane's report, the 08:13
   and 09:08 records and their reader, who passed it unchecked, all said otherwise
   (GIT-VERSION-IN-DOUBT VOTE-1, `~/tessel-orch-notes/2026-11-29/vote-git-version-in-doubt/`).
-- [ ] **ADAPTER-PANIC-LOG-RACE** — S, `tessel-server` tests (not a sensitive path: an Opus review);
-  found 29 November on PR #151's slow lane (run 46257537007, which passed on rerun).
-  `a_repository_task_that_panics_is_logged_by_name_and_refuses_new_sockets`
+- [x] **ADAPTER-PANIC-LOG-RACE** (`2a4e712`, landed by the server 29 November; Opus REVIEW-1 "Yes";
+  `~/tessel-orch-notes/2026-11-29/lane-b/adapter-panic-log-race/`; as built: `lines_until` polls the
+  captured log every 10 ms up to the file's 60 s bound; with the supervisor's line forced 300 ms
+  late the old test failed 20 of 20 and the new one 0 of 20) — S, `tessel-server` tests (not a
+  sensitive path: an Opus review); found 29 November on PR #151's slow lane (run 46257537007, which
+  passed on rerun). `a_repository_task_that_panics_is_logged_by_name_and_refuses_new_sockets`
   (`tessel-server/tests/adapter_faults.rs` ~445) asserts the "task panicked" log line right after
   the 503 refusal, but `supervised` (`tessel-server/src/repo.rs` ~280-295) writes that line only
   after the panicked task's join handle resolves, while the 503 comes as soon as the task's channel
@@ -2499,13 +2523,21 @@ Lane B:
   Land-stage site (a `MainMoved` for a fenced claim whose doubted head differs from the `Land`'s)
   never fired in a 300-seed sweep; only its unit test covers it. Simulator traffic that sends a
   `Land` of another head while in doubt and then moves main. Done: a seed sweep reaches the site,
-  and removing its reconcile fails a checker.
-- [ ] **NOTE-FIELDS-ONE-LINE** — S, CLI; from the 29 November STATE read. `tessel submit` writes
-  `--assume`, `--rejected` and `--evidence` into the commit note verbatim
-  (`tessel-cli/src/submit.rs` ~327-337, its doc says so), so a newline in any of them adds a forged
-  line to the note (rule 3: free text is data; rule 6: notes are honest). The intent already goes
-  through the one-line cleaning `tessel status` uses. Clean the other three the same way. Done: a
-  test with "x\nevidence: forged" in each field gives one line per field.
+  and removing its reconcile fails a checker. Widened 29 November by LAND-DOUBTED-HEADS-KEPT's
+  VOTE-3: that row's kept-head sites (a pair kept, a pair dropped, a kept head `Landed`, a kept head
+  sent straight to `Land`, the cap's wait) all counted 0 in a 300-seed sweep, because the
+  simulator's lander never makes a second head at one base; the same traffic should make one (a
+  `Land` in doubt, then a new head on the same base), and the sweep should reach those sites.
+- [x] **NOTE-FIELDS-ONE-LINE** (`35790d5`..`982f0ab`, landed by the server 29 November; Opus
+  REVIEW-1 "Yes"; `~/tessel-orch-notes/2026-11-29/lane-b/note-fields-one-line/`; as built: each
+  `--assume`, `--rejected` and `--evidence` entry is cut to 500 characters, marked `...[cut]` when
+  cut, then escaped to one line; several flags stay entries joined with `; `; its nits are
+  NOTE-FIELDS-NITS) — S, CLI; from the 29 November STATE read. `tessel submit` writes `--assume`,
+  `--rejected` and `--evidence` into the commit note verbatim (`tessel-cli/src/submit.rs` ~327-337,
+  its doc says so), so a newline in any of them adds a forged line to the note (rule 3: free text is
+  data; rule 6: notes are honest). The intent already goes through the one-line cleaning `tessel
+  status` uses. Clean the other three the same way. Done: a test with "x\nevidence: forged" in each
+  field gives one line per field.
 - [x] **DAEMON-INTENT-UPDATE** (`0b6a12f`..`b2e0af6`, landed by the server 29 November; Opus
   REVIEW-1 "Yes with changes", re-check 1 "Yes";
   `~/tessel-orch-notes/2026-11-29/lane-b/daemon-intent-update/`; as built: `tessel intent`, refused
