@@ -617,6 +617,9 @@ impl RepoTask {
     }
 
     fn execute(&mut self, output: Output, pending: &mut std::collections::VecDeque<Input>) {
+        if log_host_line(&self.id, &output) {
+            return;
+        }
         match output {
             Output::Load => self.job(StoreJob::Load),
             Output::Commit { batch, entries } => self.job(StoreJob::Commit { batch, entries }),
@@ -637,11 +640,12 @@ impl RepoTask {
             }
             Output::SetWake { at_ms } => self.wake_at = at_ms,
             Output::Call(call) => self.call(call),
-            Output::Log { line } => tracing::info!(repo = %self.id, line = ?line, "host"),
-            Output::Warn { line } => tracing::warn!(repo = %self.id, line = ?line, "host"),
             // The host's socket table is the only record of a session: no runtime here forgets a
             // socket the way hibernation does. Metrics are M6's.
-            Output::SetSession { .. } | Output::Metric { .. } => {}
+            Output::Log { .. }
+            | Output::Warn { .. }
+            | Output::SetSession { .. }
+            | Output::Metric { .. } => {}
         }
     }
 
@@ -731,6 +735,25 @@ fn moves_main(answer: &CallAnswer) -> bool {
     }
 }
 
+/// Log a host line at the level its output says (`Log` is INFO, `Warn` is WARN). Whether `output`
+/// was one.
+fn log_host_line(repo: &RepoId, output: &Output) -> bool {
+    match output {
+        Output::Log { line } => tracing::info!(repo = %repo, line = ?line, "host"),
+        Output::Warn { line } => tracing::warn!(repo = %repo, line = ?line, "host"),
+        Output::Load
+        | Output::Commit { .. }
+        | Output::Send { .. }
+        | Output::SetSession { .. }
+        | Output::Close { .. }
+        | Output::ReadEvents { .. }
+        | Output::SetWake { .. }
+        | Output::Call(_)
+        | Output::Metric { .. } => return false,
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use tessel_coordinator::host::call::{CallId, DispatchId, Request};
@@ -740,6 +763,63 @@ mod tests {
 
     fn commit(text: &str) -> CommitId {
         CommitId(text.to_string())
+    }
+
+    #[derive(Clone, Default)]
+    struct Sink(Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Sink {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let mut held = self
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            held.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_host_log_line_is_logged_at_info_and_a_host_warning_at_warn() {
+        let sink = Sink::default();
+        let writer = sink.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+        let id = RepoId::new("acme", "demo").unwrap();
+        tracing::subscriber::with_default(subscriber, || {
+            assert!(log_host_line(
+                &id,
+                &Output::Log {
+                    line: "plain-line".into()
+                }
+            ));
+            assert!(log_host_line(
+                &id,
+                &Output::Warn {
+                    line: "cap-line".into()
+                }
+            ));
+            assert!(!log_host_line(&id, &Output::Load));
+        });
+        let held = sink
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let text = String::from_utf8_lossy(&held).into_owned();
+        let level_of = |needle: &str| {
+            let line = text.lines().find(|line| line.contains(needle))?;
+            ["WARN", "INFO"]
+                .into_iter()
+                .find(|level| line.contains(level))
+        };
+        assert_eq!(level_of("plain-line"), Some("INFO"), "{text}");
+        assert_eq!(level_of("cap-line"), Some("WARN"), "{text}");
     }
 
     fn call_of(request: Request) -> Call {
