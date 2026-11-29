@@ -829,12 +829,12 @@ SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-L
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); DAEMON-INTENT-UPDATE (lane B,
 running) and LAND-MOVED-DOUBTED-HEAD (lane A, building; merge path: a vote), then
-GIT-VERSION-IN-DOUBT (lane A; merge path: a vote); LANE-GATE-MUTANTS' other half (the orchestrator
-cites `BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade;
-CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and
-RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check).
-Felix's Homebrew postgres trusts local connections on a world-writable socket; he closes it before
-the accounts move.
+LAND-DOUBTED-HEADS-KEPT's design and GIT-VERSION-IN-DOUBT (lane A; merge path: votes);
+LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote
+question); TESSEL-ON-PATH with the dogfood upgrade; CLAIM-LEASE-LAPSE's code on Felix's decision;
+the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then
+P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local connections on
+a world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2374,20 +2374,36 @@ Lane B:
   its candidate ref before the sweep can push H1; `Land(L, H2)` then gets `MainMoved`, and tested
   work on main counts as a move of main. Its next `Prepare` is `git rebase --onto H1`
   (`tessel-lander/src/git.rs` ~464-482), which can conflict and reject work that is already on main
-  (rule 6), or apply cleanly and land a second, differently merged copy of it (the STATE reader's
-  finding; not yet checked against git's handling of already-applied commits). The window is narrow;
-  the simulator cannot show it (its heads are deterministic, `src/sim/lander.rs` ~516, ~530). The
-  fix, per DESIGN-2 and its design re-check (DESIGN-REVIEW-1 "Re-check 1"): on a Land-stage
-  `MainMoved` for a fenced claim whose doubted head differs from the `Land`'s head, go through
-  `reconcile_before_ending` for the doubted pair before the doubt ends; and do the same in
-  `prepared` (`merging.rs` ~567-570), which also ends the doubt without asking when it sees another
-  base, as after the late H1 lands. No wire or stored-state change; it stays inside the
-  CORE-LATE-LAND decision (it only asks first, as the `Prepare` and `Test` stages do). Left open: a
-  second git change inside one doubt replaces the doubted pair (`mark_doubt`, `doubt.rs` ~83), so
-  the first head can no longer be recognised; closing that would need a stored field, and two git
-  upgrades inside one doubt is the narrower window. Lane A builds it. Done: unit tests show
-  `Reconcile(L, H1)` sent after such a Land-stage `MainMoved` and after a `Prepared` on base H1, and
-  fail without the fix.
+  (rule 6), or apply cleanly and land a second, differently merged copy of it. The design reviewer
+  confirmed both with git 2.56 and the lander's rebase flags (the rebase's upstream is the merge
+  base, `tessel-lander/src/git.rs` ~474-482, so git's skip of already-applied patches compares
+  nothing against H1): an H1 with the same tree, or with the work moved into a renamed file, gives
+  `AlreadyMerged`; a copy elsewhere in the file or in another file rebases cleanly and lands twice;
+  overlapping hunks conflict. The window is narrow; the simulator cannot show it (its heads are
+  deterministic, `src/sim/lander.rs` ~516, ~530). The fix, per DESIGN-2 and its design re-check
+  (DESIGN-REVIEW-1 "Re-check 1"): on a Land-stage `MainMoved` for a fenced claim whose doubted head
+  differs from the `Land`'s head, go through `reconcile_before_ending` for the doubted pair before
+  the doubt ends; and do the same in `prepared` (`merging.rs` ~567-570), which also ends the doubt
+  without asking when it sees another base, as after the late H1 lands. No wire or stored-state
+  change; it stays inside the CORE-LATE-LAND decision (it only asks first, as the `Prepare` and
+  `Test` stages do). A third path stays open here: when `Land(L, H2)` goes into doubt, `mark_doubt`
+  replaces the doubted pair (`doubt.rs` ~83) and H1 is forgotten, which one timeout after the git
+  change can bring about; it is row LAND-DOUBTED-HEADS-KEPT. Until both rows land,
+  `docs/dogfood.md`'s rule that git is not upgraded while a claim is in doubt is what keeps the
+  server out of all three paths. Lane A builds the two sites. Done: unit tests show `Reconcile(L,
+  H1)` sent after such a Land-stage `MainMoved` and after a `Prepared` on base H1, and fail without
+  the fix.
+- [ ] **LAND-DOUBTED-HEADS-KEPT** — S, merge path (`src/coordinator`: a vote), with a stored-state
+  change; from GIT-VERSION-IN-DOUBT's design re-check (29 November,
+  `~/tessel-orch-notes/2026-11-29/lane-a/git-version-in-doubt/DESIGN-REVIEW-1.md`). When a doubted
+  claim's next `Land` goes into doubt, `mark_doubt` (`src/coordinator/merging/doubt.rs` ~83)
+  replaces the doubted pair, so an earlier head that a late `Land` copy can still push is no longer
+  recognised, and a `Prepare` onto it can reject the work or land it twice
+  (LAND-MOVED-DOUBTED-HEAD). Keep every doubted head until the doubt ends (a new optional stored
+  field) and reconcile each one before the doubt ends. Design first: the field's shape, whether the
+  store's `refuse_unknown` and `state_version` let an older binary read it, and whether that needs
+  Felix's call on the plan's rule (d) (Waiting on Felix). Done: a unit test with two doubted heads,
+  the earlier one landing late, answers `Landed` and fails without the change.
 - [ ] **GIT-VERSION-IN-DOUBT** — S; from SIM-DOUBT-TEST-ANSWER's review. A rebase is deterministic
   only for one git binary: the lander runs the `git` on `PATH` with a 2.31 floor
   (`tessel-lander/src/git.rs:127-147`), and git's default merge strategy moved from recursive to ort
