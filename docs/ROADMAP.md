@@ -7,9 +7,38 @@ are in git history (`78bcb9a` and earlier).
 
 ## STATE (rewritten at every dispatch, verdict, merge and close)
 
-**As of:** 2026-11-29 08:13 UTC. Main and the coordinator's head at `843fa37`. Two landings through
-the server since the 07:33 record, both held for `src/host/` (claim 248 also as a signature change
-to `host::Output`, its doc comments) and approved by the orchestrator on their votes.
+**As of:** 2026-11-29 09:08 UTC. Main and the coordinator's head at `b2e0af6`. One landing through
+the server since the 08:13 record: DAEMON-INTENT-UPDATE at 09:05:16 UTC as `0b6a12f`..`b2e0af6`
+(claim 249, lane B; held for signature changes and approved by the orchestrator at 08:55:15 on its
+Opus review; five commits rebased by the lane onto `843fa37` after it had merged main in, so the
+merge commit was dropped, then by the lander onto `dcc12fe`; the daemon copied all five notes). A
+running daemon now takes a new intent with `tessel intent "<text>" [--task <ref>]` over the local
+CLI-daemon socket, with no wire change; it is refused while a claim is open or a claim request is
+waiting, since a later claim would join the open one under the old intent; claims made after it,
+`tessel status` and the submit note carry the new intent; the note now takes the intent through the
+same one-line cleaning as `status`, so a newline in the intent can no longer forge a note line (that
+hole was `tessel start`'s too); `--assume`, `--rejected` and `--evidence` still go into the note
+verbatim (`tessel-cli/src/submit.rs` ~327-337), which is row NOTE-FIELDS-ONE-LINE. Review
+(`~/tessel-orch-notes/2026-11-29/lane-b/daemon-intent-update/`): REVIEW-1 "Yes with changes" on
+`52b4bbc` (the open-claim case and the raw intent in the note), fix pass 1, re-check 1 "Yes" on
+`1105111`; its nit, a claim the server reopens after `submit_rejected` keeps the old intent while a
+resubmit's note would carry a new one, is accepted as rare. `skills/tessel/SKILL.md` now says to use
+`tessel intent`; the deployed daemons are the 26 November build and do not have it until the dogfood
+upgrade. LAND-DOUBTED-HEADS-KEPT's design passed its review
+(`~/tessel-orch-notes/2026-11-29/design-land-doubted-heads-kept/`: DESIGN-1 and DESIGN-2,
+DESIGN-REVIEW-1 "Yes with changes", re-check 1 "Yes"): an optional `earlier_lands` list on the
+submission, capped at 4, reconciled before every end of a doubt; `resolve_doubt(false)` reconciles
+the kept heads instead of ending the doubt and `--landed <head>` accepts a kept head; no wire
+change, no `STATE_VERSION` bump (it versions only the SQL tables; the core's JSON takes an optional
+key), so the plan's rule (d) does not apply and Felix has nothing to decide; `BUILD-BRIEF.md` is
+ready for lane A once LAND-MOVED-DOUBTED-HEAD lands. In flight: LAND-MOVED-DOUBTED-HEAD (lane A,
+claim 251, `b1c7229`, `10c9c22`, `f378c79` on `843fa37`, in its merge-path vote) and
+GIT-VERSION-IN-DOUBT's build (lane B, its branch task-git-version-floor cut at 09:06 UTC from
+`b2e0af6`; a vote follows). CI on `b2e0af6` was running at 09:08 UTC. Claim 252 (the orchestrator's,
+`docs/ROADMAP.md` and `skills/tessel/SKILL.md`) covers this record and is released after its merge.
+**Earlier (29 November 08:13 UTC):** Main and the coordinator's head at `843fa37`. Two landings
+through the server since the 07:33 record, both held for `src/host/` (claim 248 also as a signature
+change to `host::Output`, its doc comments) and approved by the orchestrator on their votes.
 TESTKIT-CLOSED-SENDS at 07:51:46 UTC as `ff653a2`..`2ac661b` (claim 247, lane B; three commits
 rebased by the lane onto `bf153e6`, range-diff all equal, then by the lander onto `0b45b19`; all
 three notes kept): the deferred-withdrawal test and the two expiry tests now end with one helper,
@@ -733,23 +762,17 @@ by 25 October; the coordinator denied lane A `src/merge.rs` and `docs/configurat
 lane B `src/coordinator/verifying.rs` (three times), each while the other lane held it, and the
 denied lane claimed the file after the holder landed or left it to a follow-up. In flight (votes and
 briefs in `~/tessel-orch-notes/2026-11-29/`):
-- DAEMON-INTENT-UPDATE (lane B, claim 249, `a87c922`, `dc1ce30`, `52b4bbc` on `2ac661b`; a new
-  `tessel intent` command over the local CLI-daemon socket, no wire change; Opus REVIEW-1 "Yes with
-  changes": with an open, unsubmitted claim a later claim amends it under the old intent while the
-  note carries the new one, so `tessel intent` must refuse then; the submit note also takes the
-  intent raw, so a newline can forge a note line; fix pass 1 runs; `lane-b/daemon-intent-update/`).
-- GIT-VERSION-IN-DOUBT, design only (lane A, branch task-git-version-in-doubt at `843fa37`, no
-  claim; DESIGN-1 recommends the lander re-read `git --version` at each `Prepare` and log a change,
-  with no wire, stored-state or core change, and argues the row overstates the risk (a new head on
-  the leased base is tested again); its Opus design review, "Yes with changes", agreed no untested
-  tree can land, found that a git change can still lead to tested work being rejected (row
-  LAND-MOVED-DOUBTED-HEAD), confirmed git 2.34 made `ort` the default merge strategy, and asked for
-  the floor to be re-checked at each `Prepare`; DESIGN-2 (08:08 UTC) confirms
-  LAND-MOVED-DOUBTED-HEAD from the code and recommends raising the git floor to 2.34; its re-check
-  ("Yes with changes") agrees the fix stays inside the CORE-LATE-LAND decision, adds the `prepared`
-  site, and finds the floor raise safe (CI's ubuntu-24.04 image has git 2.56.1, the Mac's Homebrew
-  git 2.56.0; Apple's git 2.50.1 at `/usr/bin/git` runs if the server's `PATH` lacks Homebrew); lane
-  A now builds LAND-MOVED-DOUBTED-HEAD, then GIT-VERSION-IN-DOUBT; `lane-a/git-version-in-doubt/`).
+- LAND-MOVED-DOUBTED-HEAD (lane A, claim 251, `b1c7229`, `10c9c22`, `f378c79` on `843fa37`,
+  `src/coordinator/merging.rs` and two files under `src/coordinator/merging/`; the Land stage
+  reconciles the doubted pair first when its head differs from the Land's, the Prepare stage on
+  another base always does; a `NotLanded` with main elsewhere now counts one move toward
+  `MAX_MAIN_MOVED`; no wire or stored change; gate 7/7, coordinator lib 1011; a merge-path vote
+  runs; `lane-a/land-moved-doubted-head/`, `vote-land-moved-doubted-head/`).
+- GIT-VERSION-IN-DOUBT, the build (lane B, branch task-git-version-floor from `b2e0af6`; the floor
+  to 2.34, `check_version` at each `Prepare`, INFO at start and WARN on a change; a vote follows;
+  `lane-b/git-version-in-doubt/`).
+- LAND-DOUBTED-HEADS-KEPT: design passed review; lane A builds it after LAND-MOVED-DOUBTED-HEAD
+  lands (`design-land-doubted-heads-kept/BUILD-BRIEF.md`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
   `ServerMsg::MergeDoubt` with no version bump, against invariant 13); Felix put that to a vote,
   three Opus voters all chose to keep it with changes, and the orchestrator merged their
@@ -827,16 +850,15 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); DAEMON-INTENT-UPDATE (lane B,
-running) and LAND-MOVED-DOUBTED-HEAD (lane A, building; merge path: a vote),
-LAND-DOUBTED-HEADS-KEPT's design (running since 08:14 UTC, read only,
-`~/tessel-orch-notes/2026-11-29/design-land-doubted-heads-kept/`; it says whether the stored field
-needs Felix's rule (d) call), then GIT-VERSION-IN-DOUBT (lane A; merge path: a vote);
-LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote
-question); TESSEL-ON-PATH with the dogfood upgrade; CLAIM-LEASE-LAPSE's code on Felix's decision;
-the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then
-P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local connections on
-a world-writable socket; he closes it before the accounts move.
+**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); LAND-MOVED-DOUBTED-HEAD's vote
+and submit (lane A), then LAND-DOUBTED-HEADS-KEPT's build (lane A; a vote); GIT-VERSION-IN-DOUBT's
+build (lane B; a vote), then DAEMON-INTENT-MCP (lane B); LANE-GATE-MUTANTS' other half (the
+orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the
+dogfood upgrade (which also brings `tessel intent` and LANDER-WORKFLOW-SCOPE to the deployed build);
+CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and
+RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check).
+Felix's Homebrew postgres trusts local connections on a world-writable socket; he closes it before
+the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2404,8 +2426,11 @@ Lane B:
   (LAND-MOVED-DOUBTED-HEAD). Keep every doubted head until the doubt ends (a new optional stored
   field) and reconcile each one before the doubt ends. Design first: the field's shape, whether the
   store's `refuse_unknown` and `state_version` let an older binary read it, and whether that needs
-  Felix's call on the plan's rule (d) (Waiting on Felix). Done: a unit test with two doubted heads,
-  the earlier one landing late, answers `Landed` and fails without the change.
+  Felix's call on the plan's rule (d) (Waiting on Felix). Once LAND-MOVED-DOUBTED-HEAD lands, a
+  `NotLanded` with main elsewhere after a `Prepare` on another base counts a move, and at
+  `MAX_MAIN_MOVED` rejects (by VOTE-1's bound probe); a forgotten late head reaches that path, so
+  while this row is open it can end in that rejection. Done: a unit test with two doubted heads, the
+  earlier one landing late, answers `Landed` and fails without the change.
 - [ ] **GIT-VERSION-IN-DOUBT** — S; from SIM-DOUBT-TEST-ANSWER's review. A rebase is deterministic
   only for one git binary: the lander runs the `git` on `PATH` with a 2.31 floor
   (`tessel-lander/src/git.rs:127-147`), and git's default merge strategy moved from recursive to ort
@@ -2420,11 +2445,20 @@ Lane B:
   to record the version; the design showed a lander-side report is enough, since a new head on the
   leased base is tested again. The adapter half waits for the staged landing (`tessel-server` has no
   caller of the lander's `merge::prepare` yet).
-- [ ] **DAEMON-INTENT-UPDATE** — S, CLI; found 28 November. A running daemon keeps the intent
-  `tessel start` gave it: `tessel start` will not change it while the daemon runs, and `tessel stop`
-  releases every claim, so a lane on its second task carries the intent in its notes by hand. Let a
-  running daemon take a new intent without releasing claims. Done: `tessel status` shows the new
-  intent and the claims stay held.
+- [ ] **NOTE-FIELDS-ONE-LINE** — S, CLI; from the 29 November STATE read. `tessel submit` writes
+  `--assume`, `--rejected` and `--evidence` into the commit note verbatim
+  (`tessel-cli/src/submit.rs` ~327-337, its doc says so), so a newline in any of them adds a forged
+  line to the note (rule 3: free text is data; rule 6: notes are honest). The intent already goes
+  through the one-line cleaning `tessel status` uses. Clean the other three the same way. Done: a
+  test with "x\nevidence: forged" in each field gives one line per field.
+- [x] **DAEMON-INTENT-UPDATE** (`0b6a12f`..`b2e0af6`, landed by the server 29 November; Opus
+  REVIEW-1 "Yes with changes", re-check 1 "Yes";
+  `~/tessel-orch-notes/2026-11-29/lane-b/daemon-intent-update/`; as built: `tessel intent`, refused
+  while a claim is open or waiting; its MCP tool is DAEMON-INTENT-MCP) — S, CLI; found 28 November.
+  A running daemon keeps the intent `tessel start` gave it: `tessel start` will not change it while
+  the daemon runs, and `tessel stop` releases every claim, so a lane on its second task carries the
+  intent in its notes by hand. Let a running daemon take a new intent without releasing claims.
+  Done: `tessel status` shows the new intent and the claims stay held.
 - [ ] **DAEMON-INTENT-MCP** — S, CLI; from DAEMON-INTENT-UPDATE's review (29 November). `tessel
   intent` has no MCP tool (`tessel-cli/tests/mcp.rs` pins seven), so an agent that reaches tessel
   only through MCP cannot change its intent. Add the tool with the same refusal while a claim is

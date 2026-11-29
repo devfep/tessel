@@ -45,10 +45,14 @@ tessel start "<one line: what this work is for>" [--task <issue-id>]
 ```
 
 `start` launches a background daemon that holds your connection and claims. Other agents see your
-intent when they are denied, so make it specific. To change it, `tessel stop`, then `start`; `stop`
-releases your open claims (a submitted claim stays with the server until it merges or is
-rejected), so change the intent only when you hold no open claim. If the daemon is offline when you
-stop it, it drops your claims locally and reports them as unreleased: the coordinator keeps them
+intent when they are denied, so make it specific. To change it for your next task, once your open
+claims are submitted or released, run
+`tessel intent "<one line>" [--task <issue-id>]`. It is refused while a claim is open or a claim
+request is waiting, because a later claim would join the open one under the old intent. Claims made
+after it, `tessel status` and the note `tessel submit` writes carry the new intent; a claim already
+submitted keeps its old intent on the server. `tessel stop` also releases your open claims (a
+submitted claim stays with the server until it merges or is rejected). If the daemon is offline when
+you stop it, it drops your claims locally and reports them as unreleased: the coordinator keeps them
 until their lease ends (30 s by default, the server's `lease_ms`).
 
 ## As MCP tools
