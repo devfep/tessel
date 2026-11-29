@@ -33,13 +33,13 @@ fn first_claim(agent: &Agent) -> Result<Value> {
 }
 
 fn claim_summaries(fake: &Fake) -> Vec<String> {
-    fake.received("a1")
-        .into_iter()
-        .filter_map(|msg| match msg {
-            ClientMsg::Claim { intent, .. } => Some(intent.summary),
-            _ => None,
-        })
-        .collect()
+    let mut summaries = Vec::new();
+    for msg in fake.received("a1") {
+        if let ClientMsg::Claim { intent, .. } = msg {
+            summaries.push(intent.summary);
+        }
+    }
+    summaries
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
