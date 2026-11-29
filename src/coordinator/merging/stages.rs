@@ -2879,4 +2879,15 @@ fn a_doubt_below_the_cap_or_not_at_prepare_does_not_wait_at_the_cap() {
         "a full list, but the merge is at a Reconcile"
     );
     assert!(!c.waits_at_kept_cap(ClaimId(99)), "another claim");
+    let (mut c, claim, reconcile) = two_doubted_heads();
+    c.reconcile_outcome(reconcile.id, &at_main(OLD), NOW + 30_000);
+    let again = c
+        .begin_merge(NOW + 30_000)
+        .expect("the current Land goes out again");
+    c.merge_outcome(again.id, &MergeOutcome::CandidateMissing {}, NOW + 30_001);
+    assert_eq!(kept(&c, claim).len(), 1);
+    assert!(
+        !c.waits_at_kept_cap(claim),
+        "at Prepare, but the list is not full"
+    );
 }

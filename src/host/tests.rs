@@ -5099,3 +5099,27 @@ fn host_an_empty_done_page_nobody_waits_for_closes_nothing() {
     let line = kit.logs().last().unwrap();
     assert!(line.contains("no replay waits for this page"), "{line}");
 }
+
+#[test]
+fn host_a_land_gone_missing_at_the_cap_is_not_a_prepare_waiting_there() {
+    let mut kit = kit();
+    doubt_with_later_lands(&mut kit, 4);
+    let prepare = prepare_after_a_resent_land(&mut kit);
+    kit.reply(prepare.id, CallAnswer::Unknown);
+    kit.settle();
+    assert_eq!(
+        cap_warnings(&kit),
+        Vec::<String>::new(),
+        "a Prepare with no answer is not a head turned away"
+    );
+    kit.advance(90_000);
+    wake(&mut kit);
+    let prepare = merge_call_out(&kit);
+    let sixth = CallAnswer::Prepared {
+        base: CommitId("old".into()),
+        head: CommitId("x1".into()),
+    };
+    kit.reply(prepare.id, sixth);
+    kit.settle();
+    assert_eq!(cap_warnings(&kit).len(), 1, "a sixth head waits and warns");
+}
