@@ -734,7 +734,11 @@ briefs in `~/tessel-orch-notes/2026-11-29/`):
 - GIT-VERSION-IN-DOUBT, design only (lane A, branch task-git-version-in-doubt at `843fa37`, no
   claim; DESIGN-1 recommends the lander re-read `git --version` at each `Prepare` and log a change,
   with no wire, stored-state or core change, and argues the row overstates the risk (a new head on
-  the leased base is tested again); an Opus design review runs; `lane-a/git-version-in-doubt/`).
+  the leased base is tested again); its Opus design review, "Yes with changes", agreed no untested
+  tree can land, found that a git change can still lead to tested work being rejected (row
+  LAND-MOVED-DOUBTED-HEAD), confirmed git 2.34 made `ort` the default merge strategy, and asked for
+  the floor to be re-checked at each `Prepare`; lane A writes DESIGN-2;
+  `lane-a/git-version-in-doubt/`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
   `ServerMsg::MergeDoubt` with no version bump, against invariant 13); Felix put that to a vote,
   three Opus voters all chose to keep it with changes, and the orchestrator merged their
@@ -813,11 +817,11 @@ commits use his GitHub noreply address.
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); DAEMON-INTENT-UPDATE (lane B,
-running) and GIT-VERSION-IN-DOUBT (lane A, its design under review; the build is merge path: a
-vote); TESSEL-ON-PATH with the dogfood upgrade; CLAIM-LEASE-LAPSE's code on Felix's decision; the
-dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then
-P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local connections on
-a world-writable socket; he closes it before the accounts move.
+running) and GIT-VERSION-IN-DOUBT and LAND-MOVED-DOUBTED-HEAD (lane A, DESIGN-2 running; both builds
+merge path: votes); TESSEL-ON-PATH with the dogfood upgrade; CLAIM-LEASE-LAPSE's code on Felix's
+decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is
+decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local
+connections on a world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2345,6 +2349,21 @@ Lane B:
   `:158` and `:190`; `holds_in` and `main_and_ancestors` drop the status; the `run.rs` signal test
   does not assert `Some(9)`. Show the signal there (`GitOutput` carries it), with a test. Done:
   every merge-path report of a git killed by a signal names the signal.
+- [ ] **LAND-MOVED-DOUBTED-HEAD** — S, merge path (`src/coordinator/merging`: a vote); found 29
+  November by GIT-VERSION-IN-DOUBT's design review
+  (`~/tessel-orch-notes/2026-11-29/lane-a/git-version-in-doubt/DESIGN-REVIEW-1.md`), not yet
+  confirmed by a test. At the `Land` stage a `MainMoved` answer ends the doubt
+  (`src/coordinator/merging/doubt.rs` ~409-413) without asking whether the doubted head landed,
+  while the `Prepare` and `Test` stages ask first (`merging.rs` ~528-540). When the doubted pair's
+  head (H1) differs from the in-flight `Land`'s head (H2), as after a git upgrade changes the
+  rebase, a late copy of `Land(L, H1)` that fetched its candidate ref before the sweep can push H1;
+  `Land(L, H2)` then gets `MainMoved`, and tested work on main counts as a move of main and can be
+  rejected at its next `Prepare` (rule 6). The window is narrow; the simulator cannot show it (its
+  heads are deterministic, `src/sim/lander.rs` ~516, ~530). Proposed fix: on a Land-stage
+  `MainMoved` whose doubted head differs from the `Land`'s head, reconcile the doubted pair first.
+  Lane A's DESIGN-2 confirms or refutes it from the code and says whether the fix stays inside the
+  CORE-LATE-LAND decision (if not, it is Felix's). Done: a `stages.rs` unit test shows `Reconcile(L,
+  H1)` sent after such a `MainMoved`, and fails without the fix.
 - [ ] **GIT-VERSION-IN-DOUBT** — S; from SIM-DOUBT-TEST-ANSWER's review. A rebase is deterministic
   only for one git binary: the lander runs the `git` on `PATH` with a 2.31 floor
   (`tessel-lander/src/git.rs:127-147`), and git's default merge strategy moved from recursive to ort
