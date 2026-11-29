@@ -8,38 +8,41 @@ are in git history (`78bcb9a` and earlier).
 ## STATE (rewritten at every dispatch, verdict, merge and close)
 
 **As of:** 2026-11-29 08:05 UTC. Main and the coordinator's head at `843fa37`. Two landings through
-the server since the 07:33 record, both held for `src/host/` and approved by the orchestrator on
-their votes. TESTKIT-CLOSED-SENDS at 07:51:46 UTC as `ff653a2`..`2ac661b` (claim 247, lane B; three
-commits rebased by the lane onto `bf153e6`, range-diff all equal, then by the lander onto `0b45b19`;
-all three notes kept): the deferred-withdrawal test and the two expiry tests now end with one
-helper, `dead_waiter_gone` (no `Granted` received, not queued, no stored claim), whose stored-claims
-read refuses a claim without an `agent` field, so a renamed field cannot read as zero; the testkit
-was left recording sends to a closed socket, since only the stored claims show a grant the host
-never sent. Its vote (`~/tessel-orch-notes/2026-11-29/vote-testkit-closed-sends/`): 3 "Yes with
+the server since the 07:33 record, both held for `src/host/` (claim 248 also as a signature change
+to `host::Output`, its doc comments) and approved by the orchestrator on their votes.
+TESTKIT-CLOSED-SENDS at 07:51:46 UTC as `ff653a2`..`2ac661b` (claim 247, lane B; three commits
+rebased by the lane onto `bf153e6`, range-diff all equal, then by the lander onto `0b45b19`; all
+three notes kept): the deferred-withdrawal test and the two expiry tests now end with one helper,
+`dead_waiter_gone` (no `Granted` received, not queued, no stored claim), whose stored-claims read
+refuses a claim without an `agent` field, so a renamed field cannot read as zero; the testkit was
+left recording sends to a closed socket, since only the stored claims show a grant the host never
+sent. Its vote (`~/tessel-orch-notes/2026-11-29/vote-testkit-closed-sends/`): 3 "Yes with
 should-fixes" on `40ea7b3` (one false comment: the host still plans sends to a socket it closed,
 only a real adapter drops them), fix pass 1, re-check 3-0 "Yes" on `0202a16`; four compound mutants
 (M1+R, M2+R, M5+R, M4+R) fail the three tests as expected, and the old deferred test let M2+R, M5+R
-and M4+R through. A last commit of two comments and one assertion message, read by the orchestrator,
-carried a nit from the other vote. REPLAY-COMMIT-BEFORE-PAGE-DOC at 08:02:03 UTC as
-`1209a4a`..`843fa37` (claim 248, lane A; doc comments only in `src/host/mod.rs`; all three notes
-kept): `Output::Commit` and `Output::ReadEvents` now say the host never buffers an event below the
-replay's start (the first read's `from_seq`), even out of the contract's order, that only this guard
-does not rely on that order, and name
-`host_live_events_below_the_start_of_a_replay_are_never_buffered` (a hand mutant dropping the `seq
->= from_seq` check fails only that test). Its vote (`vote-replay-commit-before-page-doc/`): voters 1
-and 2 "Yes", voter 3 "Yes with should-fixes" (two wording points) on `353bce3`, a wording pass,
-re-check 3-0 "Yes" on `bf71bbd`, and one phrase all three flagged changed in `566be11`, read by the
-orchestrator. The vote question wrongly said `from_seq` is clamped to the log's end; it is clamped
-to `MAX_SAFE_SEQ` (`src/shell.rs` ~353), as all three voters found. CI and the Adapter suite passed
-on `bf153e6` (46237964222, 46237964217) and `2ac661b` (46239917018, 46239917011); on `843fa37` the
-Adapter suite passed and CI (46240682784) was running at 08:05 UTC. LANE-GATE-MUTANTS is closed:
-`~/tessel-orch-notes/lib/BRIEF-MUTANTS.md` holds the rule, and the gate scripts since
-LANDER-SIGNAL-ALL-SITES carry a `g*-mutants` step (the two earlier host-test gates did not; their
-votes ran hand mutants). In flight: DAEMON-INTENT-UPDATE (lane B, its branch cut at 07:52 UTC from
-`2ac661b`; `tessel-cli`, an Opus review follows) and GIT-VERSION-IN-DOUBT's design (lane A, its
-branch cut at 08:02 UTC at `843fa37`; DESIGN-1 recommends a lander-only report, under an Opus design
-review). Claim 250 (the orchestrator's, `docs/ROADMAP.md`) covers this record and is released after
-its merge.
+and M4+R through. A last commit, read by the orchestrator, changed one doc comment
+(`dead_waiter_gone`'s, this vote's nit) and one assertion message (a nit from
+REPLAY-COMMIT-BEFORE-PAGE-DOC's vote, in a file only lane B could claim); its subject says "two
+comments". REPLAY-COMMIT-BEFORE-PAGE-DOC at 08:02:03 UTC as `1209a4a`..`843fa37` (claim 248, lane A;
+doc comments only in `src/host/mod.rs`; all three notes kept): `Output::Commit` and
+`Output::ReadEvents` now say the host never buffers an event below the replay's start (the first
+read's `from_seq`), even out of the contract's order, that only this guard does not rely on that
+order, and name `host_live_events_below_the_start_of_a_replay_are_never_buffered` (a hand mutant
+dropping the `seq >= from_seq` check fails only that test). Its vote
+(`vote-replay-commit-before-page-doc/`): voters 1 and 2 "Yes", voter 3 "Yes with should-fixes" (two
+wording points) on `353bce3`, a wording pass, re-check 3-0 "Yes" on `bf71bbd`, and one phrase all
+three flagged changed in `566be11`, read by the orchestrator. The vote question wrongly said
+`from_seq` is clamped to the log's end; it is clamped to `MAX_SAFE_SEQ` (`src/shell.rs` ~353), as
+all three voters found. CI and the Adapter suite passed on `bf153e6` (46237964222, 46237964217) and
+`2ac661b` (46239917018, 46239917011); on `843fa37` the Adapter suite passed and CI (46240682784) was
+running at 08:05 UTC. LANE-GATE-MUTANTS is half done: the gate scripts since LANDER-SIGNAL-ALL-SITES
+carry a `g*-mutants` step (the two earlier host-test gates did not; their votes ran hand mutants),
+and `~/tessel-orch-notes/lib/BRIEF-MUTANTS.md` (written 08:03 UTC) holds the rule, but no brief or
+vote question cites it yet, so the vote half has no carrier. In flight: DAEMON-INTENT-UPDATE (lane
+B, its branch cut at 07:52 UTC from `2ac661b`; `tessel-cli`, an Opus review follows) and
+GIT-VERSION-IN-DOUBT's design (lane A, its branch cut at 08:02 UTC at `843fa37`; DESIGN-1 recommends
+a lander-only report, under an Opus design review). Claim 250 (the orchestrator's,
+`docs/ROADMAP.md`) covers this record and is released after its merge.
 **Earlier (29 November 07:33 UTC):** Main and the coordinator's head at `bf153e6`. Two landings
 through the server since the 05:25 record. The first, held for sensitive paths and approved by the
 orchestrator on its vote: LANDER-SIGNAL-ALL-SITES at 07:15 UTC as `3db82cf`..`8813902` (claim 244,
@@ -818,10 +821,11 @@ SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-L
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); DAEMON-INTENT-UPDATE (lane B,
 running) and GIT-VERSION-IN-DOUBT and LAND-MOVED-DOUBTED-HEAD (lane A, DESIGN-2 running; both builds
-merge path: votes); TESSEL-ON-PATH with the dogfood upgrade; CLAIM-LEASE-LAPSE's code on Felix's
-decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is
-decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local
-connections on a world-writable socket; he closes it before the accounts move.
+merge path: votes); LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in
+every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade; CLAIM-LEASE-LAPSE's code on
+Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim
+153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts
+local connections on a world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2298,15 +2302,15 @@ Lane B:
   functions, `taken_probe_for` split into a pure function over the state, no exclusion. Done: CI's
   changed-lines job reports no missed mutant on the diffs `7f989f8`..`eb1770a` and
   `eb1770a`..`4e94d32`.
-- [x] **LANE-GATE-MUTANTS** (done 29 November in `~/tessel-orch-notes/lib/BRIEF-MUTANTS.md` and the
-  gate scripts, outside the repository) — S, orchestrator (the briefs and gate scripts in
-  `~/tessel-orch-notes/`, not the repository); found 28 November. Main went red on mutants no lane
-  gate or review had run: CI runs `cargo mutants --in-diff` (`.github/workflows/ci.yml`,
-  `scripts/ci/mutants-diff.sh`) only after a landing. Every lane gate runs CI's command with CI's
-  settings on the branch's diff before it reports, and every merge-path vote runs it once. A run
-  with `CARGO_TARGET_DIR` set uses `--jobs 1`: with two jobs both build one test binary, and a
-  mutant can be tested against the other job's build (MAIN-RED-SIM-MUTANTS' review). Done: the gate
-  scripts and the brief template carry it.
+- [ ] **LANE-GATE-MUTANTS** (half done 29 November, outside the repository: the gate scripts carry
+  CI's command; `~/tessel-orch-notes/lib/BRIEF-MUTANTS.md` holds the rule; left: every brief and
+  vote question cites it) — S, orchestrator (the briefs and gate scripts in `~/tessel-orch-notes/`,
+  not the repository); found 28 November. Main went red on mutants no lane gate or review had run:
+  CI runs `cargo mutants --in-diff` (`.github/workflows/ci.yml`, `scripts/ci/mutants-diff.sh`) only
+  after a landing. Every lane gate runs CI's command with CI's settings on the branch's diff before
+  it reports, and every merge-path vote runs it once. A run with `CARGO_TARGET_DIR` set uses `--jobs
+  1`: with two jobs both build one test binary, and a mutant can be tested against the other job's
+  build (MAIN-RED-SIM-MUTANTS' review). Done: the gate scripts and the brief template carry it.
 - [x] **LANDER-WORKFLOW-SCOPE** (`62f2382`..`bc92504`, landed by the server 29 November, a
   fast-forward; merge-path vote three "Yes with should-fixes" on `b2c0229`, two fix passes, re-check
   2 3-0 "Yes" on `70702c7`; Linux CI on draft #143, closed unmerged;
