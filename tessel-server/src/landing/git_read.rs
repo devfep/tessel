@@ -7,7 +7,7 @@ use std::ffi::OsString;
 use std::time::Duration;
 
 use tessel_lander::git::{Git, GitCommand, MergeSources};
-use tessel_lander::run::{run, GitRunner, SystemRunner};
+use tessel_lander::run::{run, GitOutput, GitRunner, SystemRunner};
 use tessel_lander::types::Sha;
 use tessel_lander::workspace::{clone_main, CloneOutcome};
 
@@ -47,13 +47,25 @@ pub(super) fn ls_remote_command(git: &Git, remote: &str, reference: &str) -> Git
     }
 }
 
+fn ls_remote_failure(output: &GitOutput) -> ReadError {
+    failed("git ls-remote did not succeed", git_note(output))
+}
+
+fn clone_failure(output: &GitOutput) -> ReadError {
+    failed("cannot clone main", git_note(output))
+}
+
+fn no_answer(what: &str, output: &GitOutput) -> ReadError {
+    failed(what, git_note(output))
+}
+
 /// Where `branch` of `remote` points, or `None` when the remote has no such branch.
 pub fn read_branch(git: &Git, remote: &str, branch: &str) -> Result<Option<Sha>, ReadError> {
     let reference = format!("refs/heads/{branch}");
     let command = ls_remote_command(git, remote, &reference);
     let output = run(&command).map_err(|error| failed("cannot run git ls-remote", error))?;
     if !output.success() {
-        return Err(failed("git ls-remote did not succeed", git_note(&output)));
+        return Err(ls_remote_failure(&output));
     }
     for line in output.stdout.lines() {
         if let Some((sha, name)) = line.split_once('\t') {
@@ -80,9 +92,7 @@ pub fn main_and_ancestors(
     };
     let workspace = match clone_main(git, &SystemRunner, &sources, clone_dir) {
         Ok(CloneOutcome::Cloned(workspace)) => workspace,
-        Ok(CloneOutcome::Failed(output)) => {
-            return Err(failed("cannot clone main", git_note(&output)))
-        }
+        Ok(CloneOutcome::Failed(output)) => return Err(clone_failure(&output)),
         Err(error) => return Err(failed("cannot clone main", error)),
     };
     let head = SystemRunner
@@ -99,7 +109,7 @@ pub fn main_and_ancestors(
             Some(0) => {}
             // A commit main's history does not hold cannot be an ancestor of main.
             Some(1) => continue,
-            Some(_) | None => return Err(failed("git rev-parse did not answer", git_note(&known))),
+            Some(_) | None => return Err(no_answer("git rev-parse did not answer", &known)),
         }
         let answer = SystemRunner
             .run(&git.on_main_command(&workspace, commit))
@@ -108,9 +118,9 @@ pub fn main_and_ancestors(
             Some(0) => landed.push(commit.clone()),
             Some(1) => {}
             Some(_) | None => {
-                return Err(failed(
+                return Err(no_answer(
                     "git merge-base --is-ancestor did not answer",
-                    git_note(&answer),
+                    &answer,
                 ))
             }
         }
@@ -123,6 +133,24 @@ mod tests {
     use std::process::Command;
 
     use super::*;
+
+    use crate::landing::answer::real_output;
+
+    #[test]
+    fn each_read_that_ends_in_a_killed_git_names_the_signal() {
+        let killed = real_output("kill -9 $$");
+        for error in [
+            ls_remote_failure(&killed),
+            clone_failure(&killed),
+            no_answer("git rev-parse did not answer", &killed),
+            no_answer("git merge-base --is-ancestor did not answer", &killed),
+        ] {
+            assert!(error.0.contains("killed by signal 9"), "{error}");
+        }
+        let exited = real_output("echo bad >&2; exit 4");
+        assert!(ls_remote_failure(&exited).0.contains("exit code 4"));
+        assert!(clone_failure(&exited).0.contains("bad"));
+    }
 
     fn run_git(dir: &std::path::Path, args: &[&str]) -> String {
         let output = Command::new("git")
