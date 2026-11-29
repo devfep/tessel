@@ -646,7 +646,7 @@ also drops an open claim locally once its lease is over.
 | Part | What works | How |
 |---|---|---|
 | Agents | Any agent that can run a shell command | The `tessel` CLI. |
-| | Agents that speak MCP | `tessel mcp --root <worktree>` serves `tessel_start`, `tessel_claim`, `tessel_status`, `tessel_inbox`, `tessel_submit`, `tessel_release`, `tessel_review` over stdio (`tessel-cli/src/mcp.rs`). |
+| | Agents that speak MCP | `tessel mcp --root <worktree>` serves `tessel_start`, `tessel_claim`, `tessel_status`, `tessel_inbox`, `tessel_submit`, `tessel_release`, `tessel_review`, `tessel_intent` over stdio (`tessel-cli/src/mcp.rs`). |
 | | Claude Code | `tessel hook install` writes `PreToolUse` (claims and blocks `Edit`, `MultiEdit`, `Write`, `NotebookEdit`), `PostToolUse`, `UserPromptSubmit`, `SessionStart` (inbox notices) and `Stop` hooks to `.claude/settings.local.json` (`tessel-cli/src/hook.rs:23-65`). |
 | | Any agent, through git | `tessel hook install --git` installs `pre-commit` and `pre-push` hooks that refuse changes outside unsubmitted claims (`tessel-cli/src/githook.rs`). |
 | Clients | Anything that speaks JSON over WebSocket | A socket for one agent of one repo, first message `{"type":"hello","agent":"…","base":"…"}`. The `agent` must be the one the adapter verified. The summary route returns the evidence summary (`src/shell.rs:488-492`, `src/protocol.rs:459-466`). |
