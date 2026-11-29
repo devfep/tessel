@@ -6,10 +6,6 @@
     clippy::expect_used,
     reason = "a failed expect is a failed test; the helpers are not #[test] functions"
 )]
-#![expect(
-    dead_code,
-    reason = "each test crate compiles all of support, which the other test crates also use"
-)]
 
 mod support;
 

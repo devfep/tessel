@@ -153,6 +153,20 @@ fn assert_no_call_dirs(repos: &Repos, name: &str) {
 }
 
 #[tokio::test]
+async fn the_lander_logs_the_git_version_it_runs_at_start() -> TestResult {
+    let repos = Repos::new();
+    let _landing = landing(&repos, "landing-version-log", passing());
+
+    let lines = log_lines_with("landing-version-log");
+    let line = lines
+        .iter()
+        .find(|line| line.contains("the lander's git"))
+        .ok_or("the version is logged at start")?;
+    assert!(line.contains("git version 2."), "{line}");
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_submitted_commit_lands_on_main_after_the_runner_ran_on_it() -> TestResult {
     let repos = Repos::new();
     let commit = repos.fork_commit(&[("src/a.rs", "one\ntwo\n")]);

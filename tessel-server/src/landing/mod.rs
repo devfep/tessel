@@ -146,12 +146,13 @@ impl Landing {
         if let Some(handoff) = &handoff {
             clear_handoff_leftovers(handoff, &handoff_prefix(&repo))?;
         }
-        let git = credentialed_git(
-            Git::create_in(&dir.join("git"))?,
-            &repo,
-            token_file.as_deref(),
-            (&remote, &fork),
-        )?;
+        let git = Git::create_in(&dir.join("git"))?;
+        tracing::info!(
+            repo = %repo,
+            version = git.version().as_deref().unwrap_or("unknown"),
+            "the lander's git"
+        );
+        let git = credentialed_git(git, &repo, token_file.as_deref(), (&remote, &fork))?;
         Ok(Self {
             inner: Arc::new(Inner {
                 repo,

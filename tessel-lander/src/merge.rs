@@ -453,6 +453,7 @@ pub fn prepare(
     ports: &impl MergePorts,
     request: &MergeRequest<'_>,
 ) -> Result<Prepared, MergeError> {
+    ctx.git.check_version()?;
     let env = ctx.env();
     let workspace = match fetch_then_revoke(&env, ctx.clone_dir, || ports.revoke_read_access())? {
         CloneOutcome::Cloned(workspace) => workspace,

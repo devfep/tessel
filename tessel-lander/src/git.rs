@@ -35,6 +35,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use crate::run::{describe_exit, run, RunError};
@@ -125,9 +126,10 @@ fn bounded_version_text(text: &str) -> String {
 }
 
 const MIN_GIT_MAJOR: u32 = 2;
-const MIN_GIT_MINOR: u32 = 31;
+const MIN_GIT_MINOR: u32 = 34;
 
-/// Accepts the output of `git --version` when it names git 2.31 or newer.
+/// Accepts the output of `git --version` when it names git 2.34 or newer: `ort`, which the
+/// lander's merges rely on, is the default merge strategy from 2.34.
 pub fn ensure_supported_git(version_output: &str) -> Result<(), CommandError> {
     let unsupported = || CommandError::UnsupportedGit {
         found: bounded_version_text(version_output),
@@ -156,6 +158,14 @@ pub struct VersionChange {
     pub now: String,
 }
 
+/// What the checks of `git --version` saw: the last supported reading, and a change nobody has
+/// taken yet.
+#[derive(Debug, Default)]
+struct VersionSeen {
+    last: Option<String>,
+    change: Option<VersionChange>,
+}
+
 /// The fixed environment of every git command and the builders for the merge's commands.
 ///
 /// A builder that runs in a repository takes a [`Workspace`], never a path:
@@ -173,6 +183,8 @@ pub struct Git {
     hooks_dir: PathBuf,
     path: OsString,
     extra_env: BTreeMap<String, OsString>,
+    /// Shared by every clone, so the checks of a server's many calls see one history.
+    seen: Arc<Mutex<VersionSeen>>,
 }
 
 impl Git {
@@ -186,6 +198,7 @@ impl Git {
             hooks_dir,
             path,
             extra_env: BTreeMap::new(),
+            seen: Arc::default(),
         }
     }
 
@@ -204,7 +217,7 @@ impl Git {
     }
 
     /// Creates empty `home` and `hooks` directories under `root` and uses them. Fails if either
-    /// holds anything (a hook there would run) or if `git` is older than 2.31.
+    /// holds anything (a hook there would run) or if `git` is older than 2.34.
     pub fn create_in(root: &Path) -> Result<Git, CommandError> {
         let home = root.join("home");
         let hooks_dir = root.join("hooks");
@@ -233,13 +246,25 @@ impl Git {
         Ok(git)
     }
 
-    /// The change `check_version` last saw and nobody took yet, once.
+    /// The change `check_version` last saw and nobody took yet: returned once, then `None` until
+    /// the version changes again.
     pub fn take_version_change(&self) -> Option<VersionChange> {
-        None
+        self.seen().change.take()
     }
 
-    /// Runs `git --version` and requires 2.31 or newer.
-    pub fn check_version(&self) -> Result<(), CommandError> {
+    /// The version text of the last supported reading, if there was one.
+    pub fn version(&self) -> Option<String> {
+        self.seen().last.clone()
+    }
+
+    fn seen(&self) -> std::sync::MutexGuard<'_, VersionSeen> {
+        self.seen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Runs `git --version`, requires 2.34 or newer and returns the version text. A reading that
+    /// differs from the last supported one is kept for [`Git::take_version_change`]; one below
+    /// the floor is refused and is not a reading.
+    pub fn check_version(&self) -> Result<String, CommandError> {
         let output = run(&self.command(&["--version"], LOCAL_TIMEOUT))
             .map_err(|source| CommandError::VersionCheck { source })?;
         if !output.success() || output.stdout.trim().is_empty() {
@@ -250,7 +275,18 @@ impl Git {
                 stderr: bounded_version_text(&output.stderr),
             });
         }
-        ensure_supported_git(&output.stdout)
+        ensure_supported_git(&output.stdout)?;
+        let version = bounded_version_text(&output.stdout);
+        let mut seen = self.seen();
+        if let Some(was) = seen.last.replace(version.clone()) {
+            if was != version {
+                seen.change = Some(VersionChange {
+                    was,
+                    now: version.clone(),
+                });
+            }
+        }
+        Ok(version)
     }
 
     /// Settings applied to every command, as `GIT_CONFIG_COUNT` entries. They outrank repo config.
