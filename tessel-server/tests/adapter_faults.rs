@@ -442,6 +442,22 @@ fn submit(claim: ClaimId, fence: Fence) -> ClientMsg {
     }
 }
 
+/// The captured lines with `needle`, once one of them has `proof` in it, or after `LIVE` with what
+/// there is: a line logged by another task can come after the event a test just saw.
+async fn lines_until(needle: &str, proof: &str) -> Vec<String> {
+    let waited = tokio::time::timeout(LIVE, async {
+        loop {
+            let lines = support::log_lines_with(needle);
+            if lines.iter().any(|line| line.contains(proof)) {
+                return lines;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    waited.unwrap_or_else(|_| support::log_lines_with(needle))
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_repository_task_that_panics_is_logged_by_name_and_refuses_new_sockets() -> TestResult {
     support::capture_logs();
@@ -470,7 +486,7 @@ async fn a_repository_task_that_panics_is_logged_by_name_and_refuses_new_sockets
         status, 503,
         "a repository whose task is gone is unavailable"
     );
-    let lines = support::log_lines_with("acme/demo");
+    let lines = lines_until("acme/demo", "task panicked").await;
     assert!(
         lines.iter().any(|line| line.contains("task panicked")),
         "the panic is logged with the repository's name: {lines:?}"
