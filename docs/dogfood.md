@@ -617,10 +617,10 @@ Then:
    read can write. The `file:...?mode=rw` form never creates a file: a wrong path (a mistyped
    tenant directory or repository) also fails with `unable to open database file`, where a bare
    path would make an empty file and fail with `no such table: kv`.
-2. In a checkout of the trunk (the lander's own clones are deleted after each call), run
-   `git fetch origin main`, then `git merge-base --is-ancestor <head> origin/main`. Exit 0 means
-   the head is on main. Exit 1 means it is not. Exit 128 means the checkout does not know the
-   commit: fetch again, or answer `--not-landed`.
+2. In a checkout of the trunk (the lander's own clones are deleted after each call), run `git fetch
+   origin main`, then `git merge-base --is-ancestor <head> origin/main`. Exit 0 means the head is on
+   main. Exit 1 means it is not. Exit 128 means the checkout does not know the commit: fetch again
+   (answer `--not-landed` on it only for a claim with no kept heads; see below).
    The last column of step 1 lists the kept earlier heads (LAND-DOUBTED-HEADS-KEPT), empty when
    there are none: check each of them the same way. Every pair leased the same base, so at most one
    head is on main.
@@ -651,8 +651,13 @@ and read `/var/log/tessel-server.log`.
 `--landed <head>` merges the claim from the base that head's `Land` leased, and is refused unless
 `<head>` is the head the `Land` journaled or one of the kept earlier heads (the refusal lists them);
 `admin resolve` prints the claim's base and head either way. Use it only when step 2 exits 0 for
-that head. `--not-landed` takes no head and is safe whatever main is, so use it when unsure or when
-step 2 exits 1 or 128 for every head: it drops the journaled head. If kept heads remain, the claim
+that head. `--not-landed` takes no head and drops the journaled head. It is safe when that head is
+not on main, or when git has not changed since its `Land`: the next `Prepare` then answers
+`already_merged` for work main already holds. A kept head exists only after a git change
+(LAND-DOUBTED-HEADS-KEPT), and a newer git can rebase work that is already on main into a second
+copy or a conflict, so with kept heads answer `--not-landed` only when step 2 exits 1 for the
+journaled head, never when unsure. With no kept heads, and git unchanged as "No git upgrade in
+doubt" requires, use it when unsure or when step 2 exits 1 or 128. If kept heads remain, the claim
 stays in doubt, `admin resolve` says so and prints `heads_left`, and the server's start asks about
 the next one; answer again to drop it (at most five answers in all). With none left it sends the
 claim back to `Prepare`, which answers `already_merged` if the work is on main after all. Both
