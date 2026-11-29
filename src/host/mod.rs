@@ -151,9 +151,10 @@ pub enum Output {
     /// exact (R36) only on that contract. A commit asked before the read and stored while it
     /// ran may or may not be in the page; it is answered before the page, so the replay's buffer
     /// covers it either way.
-    /// The host does not rely on that order to keep an event below the replay's `from_seq` out of
-    /// the buffer: it never buffers one, even if an adapter answers a commit before the read
-    /// asked ahead of it (`host_live_events_below_the_start_of_a_replay_are_never_buffered`, R36).
+    /// Only the guard below does not rely on that order; exactness still does. The host never
+    /// buffers an event below the replay's start (the first read's `from_seq`), even if an adapter
+    /// answers a commit before the read asked ahead of it
+    /// (`host_live_events_below_the_start_of_a_replay_are_never_buffered`, R36).
     Commit {
         batch: BatchId,
         entries: Vec<(String, String)>,
@@ -178,8 +179,8 @@ pub enum Output {
     /// unless the host had already closed the socket, when the replay just ends (R36). Without an
     /// answer the replay never ends: its socket's frames stay parked and the live events pile
     /// up in its buffer until it is closed.
-    /// A replay's buffer never holds an event below `from_seq`, whatever order the adapter
-    /// answers a commit and this read in
+    /// A replay's buffer never holds an event below the replay's start (the first read's
+    /// `from_seq`), even out of the contract's order
     /// (`host_live_events_below_the_start_of_a_replay_are_never_buffered`, R36).
     ReadEvents {
         sock: SocketId,
