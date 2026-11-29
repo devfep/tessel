@@ -1279,7 +1279,7 @@ async fn land_from_a_stale_base_is_unknown_and_leaves_the_ref() -> TestResult {
 }
 
 #[tokio::test]
-async fn a_push_to_main_the_host_declines_is_one_rule_refusal_after_one_test_run() -> TestResult {
+async fn a_declined_land_answers_one_rule_refusal_with_only_the_porcelain_line() -> TestResult {
     let repos = Repos::new();
     let before = repos.main_head();
     let commit = repos.fork_commit(&[("src/a.rs", "two\n")]);
