@@ -85,8 +85,8 @@ async fn the_submit_note_carries_the_new_intent_of_the_claim_made_after_it() -> 
     git(&root, &["add", "src/a.rs"])?;
     git(&root, &["commit", "-q", "-m", "change a"])?;
     let first = git(&root, &["rev-parse", "HEAD"])?.trim().to_string();
-    fake.merge_next();
     assert_eq!(a1.tessel(&["submit", "--evidence", "e1"])?.code, 0);
+    fake.merge_next();
     assert!(git(&root, &["notes", "show", &first])?.starts_with("intent: first task\n"));
     eventually(SHORT, || Ok((a1.held_claims()? == 0).then_some(()))).await?;
 

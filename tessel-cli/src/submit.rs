@@ -323,6 +323,7 @@ fn git(root: &Path, args: &[&str]) -> anyhow::Result<Vec<u8>> {
 /// The git note for a submitted commit, in the four-line shape `CLAUDE.md` asks for. The texts
 /// are the agent's own and go in verbatim; several entries on one line are joined with `; `.
 pub fn note_text(intent: &str, assumptions: &[String], record: &DecisionRecord) -> String {
+    let intent = crate::render::one_line(intent);
     let rejected: Vec<String> = record
         .rejected
         .iter()

@@ -2090,6 +2090,10 @@ impl Daemon {
                 });
             }
             Request::Intent { summary, task_ref } => {
+                if let Some(message) = self.intent_blocked() {
+                    let _ = reply.send(Reply::Failed { message });
+                    return Flow::Continue;
+                }
                 self.state.summary = summary;
                 self.state.task_ref = task_ref;
                 self.persist();
@@ -2174,6 +2178,31 @@ impl Daemon {
                 let _ = reply.send(refused(None, "not a claim request"));
             }
         }
+    }
+
+    /// Why the intent cannot change now: a claim that is open, waiting or on its way was made, or
+    /// will be amended, with the intent the coordinator already has, while `submit` writes the
+    /// daemon's current one into the note. Submitted claims and race entries are not affected.
+    fn intent_blocked(&self) -> Option<String> {
+        let open = self
+            .state
+            .claims
+            .iter()
+            .find(|held| !held.submitted && held.race.is_none());
+        if let Some(held) = open {
+            return Some(format!(
+                "claim {} is open: submit or release claim {} first, then change the intent",
+                held.claim.0, held.claim.0
+            ));
+        }
+        if !self.pending.is_empty() || !self.deferred.is_empty() {
+            return Some(
+                "a claim request waits for the coordinator: release it or wait until it is \
+                 granted and submitted, then change the intent"
+                    .to_string(),
+            );
+        }
+        None
     }
 
     fn claim_in_flight(&self) -> bool {
