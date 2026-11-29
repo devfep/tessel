@@ -55,7 +55,7 @@ pub enum AdminError {
     NothingInDoubt(#[from] NoLandInDoubt),
     #[error(
         "--landed names {given}, but the Land of claim {claim} journaled head {head} \
-         (base {base}); give that head once you have checked it is on main, or use \
+         (base {base}){kept}; give that head once you have checked it is on main, or use \
          --not-landed; nothing was changed"
     )]
     HeadMismatch {
@@ -63,6 +63,8 @@ pub enum AdminError {
         given: String,
         base: String,
         head: String,
+        /// Text naming the kept earlier heads `--landed` also accepts; empty when there are none.
+        kept: String,
     },
     #[error("cannot write the state the answer produced: {0}")]
     Serialize(#[from] serde_json::Error),
@@ -170,7 +172,12 @@ pub struct Resolved {
 impl Resolved {
     /// The operator's log line for what the answer did.
     pub fn outcome_text(&self) -> &'static str {
-        "resolved the Land in doubt; start the server to go on"
+        if self.heads_left > 0 {
+            "answered one head of the doubt; the claim stays in doubt and the next kept head is \
+             asked at the server's start"
+        } else {
+            "resolved the Land in doubt; start the server to go on"
+        }
     }
 }
 
@@ -221,11 +228,18 @@ pub fn resolve(
         }
         Answer::Landed { head: given } => {
             let Some(pair) = kept_given(given) else {
+                let heads: Vec<_> = kept.iter().map(|(_, kept)| kept.0.as_str()).collect();
+                let named = if heads.is_empty() {
+                    String::new()
+                } else {
+                    format!(" or one of the kept earlier heads {}", heads.join(", "))
+                };
                 return Err(AdminError::HeadMismatch {
                     claim,
                     given: given.clone(),
                     base: base.0,
                     head: head.0,
+                    kept: named,
                 });
             };
             let named = CommitId(given.clone());
