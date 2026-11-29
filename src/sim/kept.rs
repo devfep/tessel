@@ -29,6 +29,8 @@ pub struct KeptSites {
     pub kept_head_landed: u64,
     /// A `Prepare` asked while a doubt held the most heads it keeps.
     pub prepare_at_cap: u64,
+    /// The most earlier heads any one doubt kept at once (not a sum: the largest of the runs).
+    pub most_kept_at_once: u64,
 }
 
 impl KeptSites {
@@ -39,6 +41,7 @@ impl KeptSites {
         self.kept_head_sent_to_land += other.kept_head_sent_to_land;
         self.kept_head_landed += other.kept_head_landed;
         self.prepare_at_cap += other.prepare_at_cap;
+        self.most_kept_at_once = self.most_kept_at_once.max(other.most_kept_at_once);
     }
 }
 
@@ -89,6 +92,7 @@ impl KeptObserver {
                 self.sites.pair_dropped += (before - heads.len()) as u64;
             }
             self.ever_kept.extend(heads.iter().cloned());
+            self.sites.most_kept_at_once = self.sites.most_kept_at_once.max(heads.len() as u64);
         }
     }
 
@@ -125,11 +129,13 @@ fn kept_heads(sim: &Sim) -> BTreeMap<String, Vec<String>> {
         return found;
     };
     for (claim, held) in claims {
-        let Some(pairs) = held["work"]["earlier_lands"].as_array() else {
+        if !held["work"].is_object() {
             continue;
-        };
-        let heads: Vec<String> = pairs
-            .iter()
+        }
+        let heads: Vec<String> = held["work"]["earlier_lands"]
+            .as_array()
+            .into_iter()
+            .flatten()
             .filter_map(|pair| pair[1].as_str().map(str::to_owned))
             .collect();
         found.insert(claim.clone(), heads);

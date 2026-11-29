@@ -1880,12 +1880,19 @@ const KEPT_SWEEP_SEEDS: u64 = 300;
 fn the_sweep_reaches_every_site_of_a_doubt_that_keeps_earlier_heads() {
     let mut total = sim::kept::KeptSites::default();
     let mut with_git_change = 0;
+    let mut faults = std::collections::BTreeMap::new();
     for seed in 0..KEPT_SWEEP_SEEDS {
         let run = sim::run_seed(seed, Variant::Correct, &[]);
         with_git_change += u64::from(run.faults.contains_key("git_changed"));
+        for (name, count) in &run.faults {
+            if name.starts_with("git_") || *name == "doubt_refusal" {
+                *faults.entry(*name).or_insert(0_u64) += count;
+            }
+        }
         total.add(&run.kept);
     }
     println!("{KEPT_SWEEP_SEEDS} seeds, {with_git_change} with a git change: {total:?}");
+    println!("faults: {faults:?}");
     assert!(total.pair_kept > 0, "no pair was kept: {total:?}");
     assert!(
         total.pair_dropped > 0,

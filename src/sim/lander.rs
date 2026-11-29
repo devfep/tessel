@@ -12,6 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::host::call::{Call, CallAnswer, Refusal, Request, TestFailure, TrialResult};
+use crate::merge::LAND_CALL_TIMEOUT_MS;
 use crate::protocol::CommitId;
 use crate::sim::rng::Rng;
 
@@ -28,6 +29,40 @@ pub const MAIN0: &str = "1111111111111111111111111111111111111111";
 /// (`tests/simulator-regressions.txt`, 5000397 and 2796343632) leave remainder 0, so their scripts
 /// stay as they were.
 const DOUBT_MODE_EVERY: u64 = 3;
+
+/// Out of the doubt-mode seeds, those whose git changes under the run (`git_change_mode`): the lander
+/// makes a different head of the same fork on the same main after a `Land` was left in doubt, as a
+/// git upgrade does. Every other seed keeps the lander's draws as they were.
+const GIT_CHANGE_EVERY: u64 = 2;
+
+/// Whether `seed` runs with a git that changes: it is a doubt-mode seed, and every other third of
+/// seeds (`seed / 3` even) among them. So the pinned regression seeds, which leave remainder 0 of
+/// `DOUBT_MODE_EVERY`, are untouched.
+pub fn git_change_mode(seed: u64) -> bool {
+    doubt_mode(seed) && (seed / DOUBT_MODE_EVERY).is_multiple_of(GIT_CHANGE_EVERY)
+}
+
+/// The most times the git changes in one run: each change gives the next `Prepare` of a fork a new
+/// head, so it bounds how many heads one doubt can collect (five need four changes).
+const MAX_GIT_CHANGES: u32 = 9;
+
+/// The chance that a `Prepare` of a doubted run finds the git changed, and, of those, that it is a
+/// change back to an earlier version (so that the head made then is made again, and the core finds
+/// it among the heads its doubt kept).
+const GIT_CHANGE_CHANCE: f64 = 0.95;
+const GIT_ROLLBACK_CHANCE: f64 = 0.25;
+
+/// A change back happens only once the git has changed this many times, so that the heads of a
+/// doubt can pile up to the cap before one of them is sent to `Land` again and ends it.
+const GIT_ROLLBACK_FROM: u32 = 5;
+
+/// How long past the adapter's deadline for a `Land` a late copy of it runs, at least: the deadline
+/// answers `Unknown` and leaves the claim in doubt, the resend is told the candidate is missing,
+/// the core `Prepare`s the next head, and only then does the copy land its own.
+const LATE_COPY_AFTER_DEADLINE_MS: u64 = 30_000;
+
+/// How much longer, at most, past `LATE_COPY_AFTER_DEADLINE_MS` a late copy waits.
+const LATE_COPY_SPREAD_MS: usize = 90_000;
 
 /// How long at least a `Land` of the doubted head waits to run, so that it is still out when the
 /// step ends and a checker reads the merge at `Land`.
@@ -120,6 +155,18 @@ struct Chaos {
     refused_heads: BTreeSet<String>,
     /// The heads whose next `Land` loses its candidate, so that it is answered `CandidateMissing`.
     lose_candidate_of: BTreeSet<String>,
+    /// The git changes under the run (`git_change_mode`).
+    git_changes: bool,
+    /// Draws of the git-change faults, apart from `rng` so that no other seed's draws move.
+    git_rng: Rng,
+    /// How many times the git has changed: the next head of a fork is made with this many.
+    generation: u32,
+    /// How many more heads have their first `Land` left in doubt.
+    refusals_left: u32,
+    /// Heads whose first `Land` runs late (`LATE_COPY_MS`) and whose resend is told the candidate
+    /// is missing, though the late copy still lands them.
+    late_pending: BTreeSet<String>,
+    report_missing: BTreeSet<String>,
     seen_forks: BTreeSet<String>,
     limited_until_ms: u64,
     /// Reconcile answers still owed as `Unknown`.
@@ -224,6 +271,12 @@ impl Lander {
             doubt_mode: doubt_mode(seed),
             refused_heads: BTreeSet::new(),
             lose_candidate_of: BTreeSet::new(),
+            git_changes: git_change_mode(seed),
+            git_rng: Rng::new(seed ^ 0x6769_7463_6867),
+            generation: 0,
+            refusals_left: 0,
+            late_pending: BTreeSet::new(),
+            report_missing: BTreeSet::new(),
             seen_forks: BTreeSet::new(),
             limited_until_ms: 0,
             reconcile_unknowns: 0,
@@ -382,6 +435,12 @@ impl Lander {
             // The `Land` is still out when the step ends, so a checker sees the merge at `Land`.
             run_after_ms = run_after_ms.max(DOUBT_MODE_LAND_DELAY_MS);
         }
+        if let Request::Land { head, .. } = &call.request {
+            if chaos.late_pending.remove(&head.0) {
+                let spread = chaos.git_rng.below(LATE_COPY_SPREAD_MS) as u64;
+                run_after_ms = LAND_CALL_TIMEOUT_MS + LATE_COPY_AFTER_DEADLINE_MS + spread;
+            }
+        }
         let repeat = chaos.rng.chance(0.08);
         let repeat_after_ms = repeat.then(|| 1 + chaos.rng.below(30_000) as u64);
         if run_after_ms > 0 {
@@ -417,7 +476,10 @@ impl Lander {
         let Some(chaos) = self.chaos.as_mut() else {
             return;
         };
-        if !chaos.rng.chance(0.1) {
+        // While the git is still changing under a doubt, nobody else moves main: a move ends the
+        // doubt, and the chain of heads the sweep wants to reach would end with it. The reconcile
+        // answers `Unknown` no more either, which only slows the chain.
+        if chaos.changing_git() || !chaos.rng.chance(0.1) {
             return;
         }
         chaos.bump("pushed_to_main");
@@ -456,7 +518,11 @@ impl Lander {
         let roll = chaos.rng.below(100);
         let land = is_land(request);
         if let (true, Request::Land { head, .. }) = (chaos.doubt_mode, request) {
-            if chaos.refused_heads.is_empty() && chaos.refused_heads.insert(head.0.clone()) {
+            if chaos.git_changes {
+                if let Some(fate) = chaos.git_change_fate(&head.0) {
+                    return fate;
+                }
+            } else if chaos.refused_heads.is_empty() && chaos.refused_heads.insert(head.0.clone()) {
                 chaos.lose_candidate_of.insert(head.0.clone());
                 return chaos.counted("doubt_refusal", Fate::RateLimited);
             }
@@ -518,7 +584,7 @@ impl Lander {
                 head: main,
             };
         }
-        let head = candidate_head(fork, &self.main);
+        let head = candidate_head(&self.git_key(fork), &self.main);
         self.head_fork.insert(head.clone(), fork.to_string());
         self.candidates.insert(
             head.clone(),
@@ -530,6 +596,33 @@ impl Lander {
         CallAnswer::Prepared {
             base: CommitId(self.main.clone()),
             head: CommitId(head),
+        }
+    }
+
+    /// What the head of `fork` is made from: the fork commit, and how many times the git has
+    /// changed since a `Land` was left in doubt. A change is drawn here, at a `Prepare`: after the
+    /// first doubted `Land`, a `Prepare` may find the git changed, and then makes a new head of the
+    /// same fork on the same main.
+    fn git_key(&mut self, fork: &str) -> String {
+        let Some(chaos) = self.chaos.as_mut() else {
+            return fork.to_string();
+        };
+        let may_change = chaos.git_changes
+            && !chaos.refused_heads.is_empty()
+            && chaos.generation < MAX_GIT_CHANGES;
+        if may_change && chaos.git_rng.chance(GIT_CHANGE_CHANCE) {
+            if chaos.generation >= GIT_ROLLBACK_FROM && chaos.git_rng.chance(GIT_ROLLBACK_CHANCE) {
+                // The git goes back to an earlier version: the head it made then is made again.
+                chaos.generation = chaos.git_rng.below(chaos.generation as usize) as u32;
+                chaos.bump("git_rolled_back");
+            } else {
+                chaos.generation += 1;
+                chaos.bump("git_changed");
+            }
+        }
+        match chaos.generation {
+            0 => fork.to_string(),
+            generation => format!("{fork}#{generation}"),
         }
     }
 
@@ -586,6 +679,12 @@ impl Lander {
                 head: CommitId(head.to_string()),
             };
         }
+        if let Some(chaos) = self.chaos.as_mut() {
+            if chaos.report_missing.remove(head) {
+                chaos.bump("git_resend_missing");
+                return CallAnswer::CandidateMissing;
+            }
+        }
         let Some(candidate) = self.candidates.get(head) else {
             return CallAnswer::CandidateMissing;
         };
@@ -626,7 +725,8 @@ impl Lander {
     /// Whether `head` is on main, and where main is.
     fn reconcile(&mut self, head: &str) -> CallAnswer {
         if let Some(chaos) = self.chaos.as_mut() {
-            if chaos.reconcile_unknowns == 0 && chaos.rng.chance(0.3) {
+            let changing = chaos.changing_git();
+            if chaos.reconcile_unknowns == 0 && !changing && chaos.rng.chance(0.3) {
                 chaos.reconcile_unknowns = 2 + chaos.rng.below(5) as u32;
             }
             if chaos.reconcile_unknowns > 0 {
@@ -673,6 +773,33 @@ impl Chaos {
         } else {
             Poison::AtTest
         })
+    }
+
+    /// In a run whose git changes, the first `Land` of each of the first few heads is left in
+    /// doubt, so that the core makes the next head and keeps the pair of this one: refused
+    /// outright, or run after the adapter's deadline (a late copy, which may still land its head).
+    /// The number of heads treated so is drawn when the first is seen.
+    fn git_change_fate(&mut self, head: &str) -> Option<Fate> {
+        if self.refused_heads.is_empty() {
+            self.refusals_left = 5 + self.git_rng.below(5) as u32;
+        }
+        if self.refusals_left == 0 || !self.refused_heads.insert(head.to_string()) {
+            return None;
+        }
+        self.refusals_left -= 1;
+        if self.git_rng.chance(0.15) {
+            self.late_pending.insert(head.to_string());
+            self.report_missing.insert(head.to_string());
+            return Some(self.counted("git_late_copy", Fate::Reply));
+        }
+        self.lose_candidate_of.insert(head.to_string());
+        Some(self.counted("doubt_refusal", Fate::RateLimited))
+    }
+
+    /// The git is still changing under a doubt: some head has had its first `Land` refused and
+    /// more are to be.
+    fn changing_git(&self) -> bool {
+        self.git_changes && !self.refused_heads.is_empty() && self.refusals_left > 0
     }
 
     fn counted(&mut self, fault: &'static str, fate: Fate) -> Fate {
@@ -1053,6 +1180,113 @@ mod tests {
         );
     }
 
+    /// A lander of `seed` taken through a `Prepare`, the first `Land` of its head (planned, then
+    /// run if it runs), and then one more `Prepare` of the same fork on the same main.
+    fn second_prepare_after_a_doubted_land(seed: u64) -> (Lander, String, String, Plan) {
+        let mut lander = Lander::new().with_faults(seed);
+        let (base, first) = prepared_head(&mut lander, "fork");
+        let plan = lander.plan(&call(2, land(&base, &first)), 0);
+        if plan.fate == Fate::Reply {
+            lander.execute(&call(2, land(&base, &first)));
+        }
+        let CallAnswer::Prepared { head, .. } = lander.execute(&call(3, prepare("fork"))) else {
+            unreachable!("a prepare is answered Prepared")
+        };
+        (lander, first, head.0, plan)
+    }
+
+    #[test]
+    fn the_git_change_die_picks_every_other_third_of_the_doubt_seeds() {
+        let picked: Vec<u64> = (0..14).filter(|seed| git_change_mode(*seed)).collect();
+        assert_eq!(picked, [1, 2, 7, 8, 13]);
+        assert!((0..14).all(|seed| !git_change_mode(seed) || doubt_mode(seed)));
+    }
+
+    #[test]
+    fn after_a_doubted_land_the_git_of_a_git_change_seed_makes_a_new_head_of_the_same_fork() {
+        let changed = (0..60)
+            .filter(|seed| git_change_mode(*seed))
+            .filter(|seed| {
+                let (lander, first, second, _) = second_prepare_after_a_doubted_land(*seed);
+                let counted = lander.faults().get("git_changed").copied().unwrap_or(0);
+                assert_eq!(counted > 0, first != second, "seed {seed}");
+                counted > 0
+            })
+            .count();
+        assert!(
+            changed > 15,
+            "{changed} of the git-change seeds changed their git"
+        );
+        for seed in (0..60).filter(|seed| !git_change_mode(*seed)) {
+            let (lander, first, second, _) = second_prepare_after_a_doubted_land(seed);
+            assert!(lander.faults().get("git_changed").is_none(), "seed {seed}");
+            if lander.faults().get("pushed_to_main").is_none() {
+                assert_eq!(first, second, "seed {seed} changed its git");
+            }
+        }
+    }
+
+    #[test]
+    fn a_late_copy_of_the_first_land_runs_after_the_deadline_and_its_resend_finds_no_candidate() {
+        let late = (0..400)
+            .filter(|seed| git_change_mode(*seed))
+            .find_map(|seed| {
+                let mut lander = Lander::new().with_faults(seed);
+                let (base, head) = prepared_head(&mut lander, "fork");
+                let plan = lander.plan(&call(2, land(&base, &head)), 0);
+                let late_copy =
+                    plan.fate == Fate::Reply && plan.run_after_ms > LAND_CALL_TIMEOUT_MS;
+                late_copy.then_some((lander, base, head, plan))
+            });
+        let Some((mut lander, base, head, plan)) = late else {
+            unreachable!("no seed of 400 made a late copy");
+        };
+        let range = LAND_CALL_TIMEOUT_MS + LATE_COPY_AFTER_DEADLINE_MS;
+        let longest = range + LATE_COPY_SPREAD_MS as u64;
+        assert!((range..longest).contains(&plan.run_after_ms), "{plan:?}");
+        assert_eq!(lander.faults().get("git_late_copy"), Some(&1));
+        let resend = lander.execute(&call(3, land(&base, &head)));
+        assert_eq!(
+            resend,
+            CallAnswer::CandidateMissing,
+            "the resend is told it is gone"
+        );
+        assert_eq!(lander.faults().get("git_resend_missing"), Some(&1));
+        let copy = lander.execute(&call(2, land(&base, &head)));
+        assert_eq!(
+            copy,
+            CallAnswer::Landed {
+                head: CommitId(head.clone())
+            }
+        );
+        assert!(lander.on_main(&head), "the late copy lands its head");
+    }
+
+    #[test]
+    fn nobody_else_moves_main_while_the_git_is_still_changing() {
+        let (mut lander, base, head) = (0..400)
+            .filter(|seed| git_change_mode(*seed))
+            .find_map(|seed| {
+                let mut lander = Lander::new().with_faults(seed);
+                let (base, head) = prepared_head(&mut lander, "fork");
+                lander.plan(&call(2, land(&base, &head)), 0);
+                lander
+                    .chaos
+                    .as_ref()
+                    .is_some_and(Chaos::changing_git)
+                    .then_some((lander, base, head))
+            })
+            .map(|(lander, base, head)| (lander, base, head))
+            .unwrap_or_else(|| unreachable!("no seed is changing its git after one Land"));
+        for id in 10..300 {
+            lander.plan(&call(id, land(&base, &head)), 0);
+            if !lander.chaos.as_ref().is_some_and(Chaos::changing_git) {
+                break;
+            }
+            assert_eq!(lander.faults().get("pushed_to_main"), None, "call {id}");
+        }
+    }
+
     #[test]
     fn the_seed_of_the_lander_is_mixed_in_not_merged_with_its_salt() {
         let plans = |seed: u64| {
@@ -1109,8 +1343,8 @@ mod tests {
     #[test]
     fn a_doubt_mode_runs_first_land_is_refused_alone_and_opens_no_window() {
         let seed = (0..30)
-            .find(|seed| doubt_mode(*seed))
-            .expect("a doubt-mode seed");
+            .find(|seed| doubt_mode(*seed) && !git_change_mode(*seed))
+            .expect("a doubt-mode seed whose git does not change");
         let mut lander = Lander::new().with_faults(seed);
         let request = land(MAIN0, "h1");
         assert_eq!(lander.fate_of(&request, 1_000), Fate::RateLimited);
@@ -1227,7 +1461,7 @@ mod tests {
     #[test]
     fn only_the_doubted_lands_that_are_sent_again_wait_a_second() {
         let (mut resent, mut prompt_others) = (0, 0);
-        for seed in (0..60).filter(|seed| doubt_mode(*seed)) {
+        for seed in (0..60).filter(|seed| doubt_mode(*seed) && !git_change_mode(*seed)) {
             let mut lander = Lander::new().with_faults(seed);
             let refused = lander.plan(&call(1, land(MAIN0, "h1")), 1_000);
             assert_eq!(refused.fate, Fate::RateLimited, "seed {seed}");
