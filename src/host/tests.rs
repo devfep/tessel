@@ -3902,18 +3902,12 @@ fn host_a_deferred_withdrawal_runs_before_a_release_queued_earlier() {
     kit.settle();
 
     no_batch_was_lost(&kit);
-    let grants = |kit: &Testkit| {
-        let granted = kit.received(a2).iter();
-        granted
-            .filter(|m| matches!(m, ServerMsg::Granted { .. }))
-            .count()
-    };
     assert_eq!(
-        grants(&kit),
-        0,
-        "the dead waiter is withdrawn before the release"
+        claims_held_by(&kit, "a1"),
+        1,
+        "a1 holds y.rs and nothing else"
     );
-    assert!(!queued(&kit, "a2"));
+    dead_waiter_gone(&kit, a2, "a2");
 }
 
 #[test]
@@ -4078,13 +4072,37 @@ fn grants_to(kit: &Testkit, sock: SocketId) -> usize {
         .count()
 }
 
+/// How many stored claims `agent` holds.
+fn claims_held_by(kit: &Testkit, agent: &str) -> usize {
+    let state = state(kit);
+    let claims = state["claims"].as_object().expect("claims is an object");
+    claims
+        .values()
+        .filter(|claim| claim["agent"] == agent)
+        .count()
+}
+
+/// The closed waiter `agent`, whose socket is `sock`, was never granted, waits for nothing and
+/// holds no claim. The stored claims are the check that holds when a socket drops what it is
+/// sent: a release that grants the dead waiter sends nothing the testkit's `received` shows (a
+/// real adapter drops sends to a closed socket, and so does the host's own plan), but x.rs is then
+/// held by `agent`. A test of a closed or failed waiter ends with this call.
+fn dead_waiter_gone(kit: &Testkit, sock: SocketId, agent: &str) {
+    assert_eq!(grants_to(kit, sock), 0, "the closed waiter was granted");
+    assert!(!queued(kit, agent), "the closed waiter still waits");
+    assert_eq!(
+        claims_held_by(kit, agent),
+        0,
+        "the closed waiter holds a claim: it was granted and nothing was sent"
+    );
+}
+
 /// The closed waiter `a2` was never granted, holds no queued request and leaves no claim held
 /// once a1's release ran. A release that ran before the withdrawal grants x.rs to the dead a2,
 /// and the testkit's record of sends to a closed socket would show that only in `grants_to`
 /// (a real socket drops them): the stored claims are the check that holds either way.
 fn withdrawn_before_grant(kit: &Testkit, a2: SocketId) {
-    assert_eq!(grants_to(kit, a2), 0, "the closed waiter was granted");
-    assert!(!queued(kit, "a2"));
+    dead_waiter_gone(kit, a2, "a2");
     let claims = &state(kit)["claims"];
     assert_eq!(
         claims,
