@@ -486,6 +486,15 @@ mod tests {
     }
 
     #[test]
+    fn an_entry_of_exactly_the_bound_is_whole_and_one_more_character_is_cut_and_marked() {
+        let whole = "e".repeat(NOTE_ENTRY_MAX_CHARS);
+        assert_eq!(note_entry(&whole), whole);
+        let over = format!("{whole}e");
+        assert_eq!(note_entry(&over), format!("{whole}...[cut]"));
+        assert_eq!(note_entry("a\nb\u{1b}"), "a\\nb\\u{1b}");
+    }
+
+    #[test]
     fn several_note_entries_are_joined_with_a_semicolon() {
         let record = DecisionRecord {
             evidence: vec!["e1".into(), "e2".into()],
