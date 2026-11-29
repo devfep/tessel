@@ -47,7 +47,7 @@ mod tests;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use crate::coordinator::HeadRead;
-use crate::protocol::{AgentId, ClientMsg, Event, ProtocolRange, ServerMsg};
+use crate::protocol::{AgentId, ClaimId, ClientMsg, Event, ProtocolRange, ServerMsg};
 use crate::shell::{self, Action, Session, Target, Work};
 use batch::{Committed, Discarded, Held, Pending, MAX_COMMIT_ATTEMPTS};
 use call::{Call, CallAnswer, CallId, Request};
@@ -276,6 +276,9 @@ pub struct Host {
     calls: HashMap<CallId, Call>,
     /// The head read the one outstanding `ReadHead` call was made against.
     reading: Option<HeadRead>,
+    /// The claim whose wait at the cap of kept heads was already warned of; cleared when no
+    /// claim is in doubt.
+    cap_warned: Option<ClaimId>,
     /// The log line that races wait for a head that could not be read is written, and no head
     /// read has answered since.
     race_wait_logged: bool,
@@ -341,6 +344,7 @@ impl Host {
             deferred: VecDeque::new(),
             calls: HashMap::new(),
             reading: None,
+            cap_warned: None,
             race_wait_logged: false,
             replays: BTreeMap::new(),
             abandoned_reads: HashMap::new(),

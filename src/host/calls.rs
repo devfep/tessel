@@ -37,7 +37,7 @@ use crate::merge::{
     PREPARE_CALL_TIMEOUT_MS, REASON_OUTPUT_MAX_CHARS, RECONCILE_CALL_TIMEOUT_MS,
     STEWARD_CALL_TIMEOUT_MS, TEST_CALL_TIMEOUT_MS,
 };
-use crate::protocol::{ClaimInDoubt, CommitId, Event, EventKind, ServerMsg};
+use crate::protocol::{ClaimId, ClaimInDoubt, CommitId, Event, EventKind, ServerMsg};
 use crate::shell::{Outbound, Work};
 
 /// How long a head read waits: one ref, not a test run (R38).
@@ -401,7 +401,9 @@ impl Host {
                     | Verdict::MainMoved
                     | Verdict::Infrastructure => None,
                 };
-                out.extend(self.doubt_log(refusal.as_deref()));
+                let answered_a_prepare = matches!(call.request, Request::Prepare { .. })
+                    && matches!(outcome.verdict(), Verdict::Prepared { .. });
+                out.extend(self.doubt_log(refusal.as_deref(), answered_a_prepare));
                 ("apply merge outcome", prepared)
             }
             Request::Trial { .. } => {
@@ -440,7 +442,7 @@ impl Host {
                     core.reconcile_outcome(dispatch, &found, now_ms)
                 });
                 resume = resume_after(&call.request, self.merge_continues());
-                out.extend(self.doubt_log(None));
+                out.extend(self.doubt_log(None, false));
                 ("apply reconcile outcome", prepared)
             }
         };
@@ -523,12 +525,29 @@ impl Host {
     /// The log line that names the claim whose landing is in doubt, for the operator who looks
     /// for it without the submitter. `refusal` is why the call just answered was refused, if it
     /// was: a doubt waits through a refusal, and this line is the only place that says why.
-    fn doubt_log(&self, refusal: Option<&str>) -> Option<Output> {
-        let doubt = self.slot.merge_in_doubt()?;
-        let (base, head) = self.slot.journaled_land(doubt.claim)?;
-        Some(Output::Log {
-            line: doubt_line(&self.config.repo, &doubt, (&base, &head), refusal),
-        })
+    ///
+    /// A `Prepare` that answered a head and left the merge waiting at the cap of kept heads also
+    /// logs a warning, once per claim: it loops with the next backoff and holds the merge queue.
+    fn doubt_log(&mut self, refusal: Option<&str>, answered_a_prepare: bool) -> Vec<Output> {
+        let Some(doubt) = self.slot.merge_in_doubt() else {
+            self.cap_warned = None;
+            return Vec::new();
+        };
+        let Some((base, head)) = self.slot.journaled_land(doubt.claim) else {
+            return Vec::new();
+        };
+        let kept = self.slot.kept_lands(doubt.claim);
+        let line = doubt_line(&self.config.repo, &doubt, (&base, &head), (&kept, refusal));
+        let mut lines = vec![Output::Log { line }];
+        let warn = answered_a_prepare
+            && self.cap_warned != Some(doubt.claim)
+            && self.slot.waits_at_kept_cap(doubt.claim);
+        if warn {
+            self.cap_warned = Some(doubt.claim);
+            let line = cap_warning(&self.config.repo, doubt.claim, &kept);
+            lines.push(Output::Log { line });
+        }
+        lines
     }
 }
 
@@ -542,7 +561,7 @@ fn doubt_line(
     repo: &str,
     doubt: &ClaimInDoubt,
     (base, head): (&CommitId, &CommitId),
-    refusal: Option<&str>,
+    (kept, refusal): (&[(CommitId, CommitId)], Option<&str>),
 ) -> String {
     let (claim, since) = (doubt.claim.0, doubt.since_ms);
     let refused = refusal.map_or_else(String::new, |reason| {
@@ -550,6 +569,17 @@ fn doubt_line(
         format!(". The call just answered was refused, and the doubt waits: {quoted}")
     });
     let (base, head) = (&base.0, &head.0);
+    let (kept_clause, kept_landed, unsure) = if kept.is_empty() {
+        (
+            String::new(),
+            "",
+            ", or when unsure and neither git nor the lander's build has changed since its Land",
+        )
+    } else {
+        let heads = kept_heads(kept);
+        let landed = "; a kept earlier head that is on main takes --landed that head";
+        (format!(", with kept earlier heads {heads}"), landed, "")
+    };
     let named = repo
         .split_once('/')
         .map_or_else(String::new, |(tenant, name)| {
@@ -557,11 +587,28 @@ fn doubt_line(
         });
     format!(
         "coordinator {repo}: the landing of claim {claim} is in doubt since {since} (epoch ms); \
-         its Land leased base {base} and journaled head {head}. With the server stopped, settle it \
-         by hand with: tessel-server admin resolve {claim} --landed {head} {named}--config <the \
-         server's configuration file> if `git merge-base --is-ancestor {head} origin/main` \
-         succeeds in a fetched checkout of the trunk, and otherwise or when unsure with \
-         --not-landed in place of `--landed {head}`{refused}"
+         its Land leased base {base} and journaled head {head}{kept_clause}. With the server \
+         stopped, settle it by hand with: tessel-server admin resolve {claim} --landed {head} \
+         {named}--config <the server's configuration file> if `git merge-base --is-ancestor \
+         {head} origin/main` succeeds in a fetched checkout of the trunk{kept_landed}, and with \
+         --not-landed in place of `--landed {head}` only when that check shows the head is not \
+         on main{unsure}{refused}"
+    )
+}
+
+/// The heads of the kept earlier `Land`s, as the core holds them (commit ids, not free text).
+fn kept_heads(kept: &[(CommitId, CommitId)]) -> String {
+    let heads: Vec<&str> = kept.iter().map(|(_, head)| head.0.as_str()).collect();
+    heads.join(", ")
+}
+
+/// The warning that `claim`'s `Prepare` waits at the cap of kept heads.
+fn cap_warning(repo: &str, claim: ClaimId, kept: &[(CommitId, CommitId)]) -> String {
+    let (claim, count, heads) = (claim.0, kept.len(), kept_heads(kept));
+    format!(
+        "coordinator {repo}: WARN: claim {claim} waits at the kept-heads cap ({count} kept \
+         earlier heads: {heads}); its Prepare of a new head waits until main leaves the base or \
+         an operator settles the doubt with tessel-server admin resolve"
     )
 }
 
@@ -585,7 +632,7 @@ mod tests {
             "acme/demo",
             &doubt,
             (&commit("base1"), &commit("head1")),
-            None,
+            (&[], None),
         );
         for part in [
             "acme/demo",

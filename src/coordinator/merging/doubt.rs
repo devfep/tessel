@@ -406,6 +406,23 @@ impl Coordinator {
         work.map_or_else(Vec::new, |work| work.earlier_lands.clone())
     }
 
+    /// Whether `claim`'s doubted merge is back at `Prepare` with its list of kept heads full: the
+    /// `Prepare` of a new head waits (`prepared`), and while main stays at the base it loops.
+    pub fn waits_at_kept_cap(&self, claim: ClaimId) -> bool {
+        let flight = self.state.merge_in_flight.as_ref();
+        let waiting = flight.is_some_and(|flight| {
+            flight.claim == claim && matches!(flight.stage, MergeStage::Prepare)
+        });
+        let work = self
+            .state
+            .claims
+            .get(&claim.0)
+            .and_then(|held| held.work.as_ref());
+        let full =
+            work.is_some_and(|work| is_fenced(work) && work.earlier_lands.len() >= MAX_KEPT_LANDS);
+        waiting && full
+    }
+
     /// The claims of `agent` whose landing is in doubt now, for the `Welcome` it gets.
     pub(in crate::coordinator) fn merge_doubts_of(&self, agent: &AgentId) -> Vec<ClaimInDoubt> {
         let Some(doubt) = self.merge_in_doubt() else {

@@ -83,6 +83,20 @@ impl CoreSlot {
             .and_then(|core| core.journaled_land(claim))
     }
 
+    /// The pairs of the earlier `Land`s of `claim`'s doubt that are still to be asked about.
+    pub fn kept_lands(&self, claim: ClaimId) -> Vec<(CommitId, CommitId)> {
+        self.core
+            .as_ref()
+            .map_or_else(Vec::new, |core| core.kept_lands(claim))
+    }
+
+    /// Whether `claim`'s doubted merge waits at the cap of kept heads.
+    pub fn waits_at_kept_cap(&self, claim: ClaimId) -> bool {
+        self.core
+            .as_ref()
+            .is_some_and(|core| core.waits_at_kept_cap(claim))
+    }
+
     pub fn has_merge_in_flight(&self) -> bool {
         self.core
             .as_ref()
