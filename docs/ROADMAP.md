@@ -723,11 +723,11 @@ SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-L
 cannot see the flake (see its entry).
 **Next:** HOST-EXPIRY-CLAIMS-CHECK's submit after its vote (lane A), then NIGHTLY-MISSED-1128 (lane
 A, `src/sim`, an Opus review; main's Nightly is red); LANDER-SIGNAL-ALL-SITES' fix pass and vote
-(lane B); REPLAY-COMMIT-BEFORE-PAGE-DOC (`src/host`, merge path: a vote); LANE-GATE-MUTANTS;
-GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE; TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's code on Felix's
-decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is
-decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local
-connections on a world-writable socket; he closes it before the accounts move.
+(lane B); REPLAY-COMMIT-BEFORE-PAGE-DOC and TESTKIT-CLOSED-SENDS (`src/host`, merge path: votes);
+LANE-GATE-MUTANTS; GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE; TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's
+code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once
+claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres
+trusts local connections on a world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2218,28 +2218,29 @@ Lane B:
   `~/tessel-orch-notes/2026-11-29/vote-lander-workflow-scope/`) — S, lane B (`tessel-lander`,
   `tessel-server/src/landing`, `src/merge.rs`; merge path: a vote); found 28 November (claim 229).
   As built: a decline is `PushRefused` only when the lander's workspace also holds every object of
-  the push (`rev-list --objects --missing=error --quiet`, exit status only), since the remote's
-  receive-pack reports `[remote rejected] (unpacker error)` for a local fault too; the agent's text
-  reads "submit again once, and if it is declined again an operator must look at the server log",
-  because hosts also decline transiently (a GitHub 500, a GitLab hook outage). Left as is (VOTE-1):
-  a claim whose first `Land` was already in doubt (fenced) still waits, so a host that declines it
-  every time sends it round `Prepare` and `Land` (the doubted pair goes from `Prepare` straight to
-  `Land`, with no test run) with the capped backoff until an operator answers; a present but corrupt
-  object, or a local `pack-objects` failure such as a full disk, still reads as a decline and
-  rejects once. The row as filed: a push to `main` that the git host refuses by rule (GH013 for a
-  `.github/workflows` change, since the token has no Workflows permission) is asked again forever by
-  main's code (`doubt.rs:415-420`, `resend_land`); the deployed build rejected it after 4 full
-  re-tests. Design (`~/tessel-orch-notes/2026-11-28/lane-b/lander-workflow-scope/DESIGN-2.md`,
-  DESIGN-REVIEW-1 re-check 1 "Yes with changes"; build brief `BRIEF-2.md`): a push that git's own
-  `--porcelain` output marks `[remote rejected]`, with main read back at the base, becomes the
-  existing `Refusal::Rule`, with a fixed text that does not claim a rule refused it; main moved
-  stays `MainMoved` and main unreadable stays `PushFailed`; the reason text is never read. Tests: a
-  local bare remote whose `pre-receive` hook refuses, one that moves main and refuses, an
-  `answer.rs` unit test and a `landing.rs` end-to-end test. The docs half (`.github/workflows/` goes
-  by pull request) is in the 28 November STATE record. Whether GitHub also refuses the `Prepare`
-  push of `refs/tessel/candidate/*` carrying a workflow change is not known; only the dogfood token
-  can show it (Felix or the lander), before the dogfood upgrade. Done: a refused push to `main`
-  rejects the claim after one test run, and the upgrade waits for it.
+  the push (`rev-list --objects --missing=error --quiet`, exit status only), since git prints
+  `[remote rejected] (unpacker error)` (the reason is receive-pack's) for a local fault too; the
+  agent's text reads "submit again once, and if it is declined again an operator must look at the
+  server log", because hosts also decline transiently (a GitHub 500, a GitLab hook outage). Left as
+  is (VOTE-1): a claim whose first `Land` was already in doubt (fenced) still waits, so a host that
+  declines it every time sends it round `Prepare` and `Land` (the doubted pair goes from `Prepare`
+  straight to `Land`, with no test run) with the capped backoff until an operator answers; a present
+  but corrupt object, or a local `pack-objects` failure such as a full disk, still reads as a
+  decline and rejects once. The row as filed: a push to `main` that the git host refuses by rule
+  (GH013 for a `.github/workflows` change, since the token has no Workflows permission) is asked
+  again forever by main's code (`doubt.rs:415-420`, `resend_land`); the deployed build rejected it
+  after 4 full re-tests. Design
+  (`~/tessel-orch-notes/2026-11-28/lane-b/lander-workflow-scope/DESIGN-2.md`, DESIGN-REVIEW-1
+  re-check 1 "Yes with changes"; build brief `BRIEF-2.md`): a push that git's own `--porcelain`
+  output marks `[remote rejected]`, with main read back at the base, becomes the existing
+  `Refusal::Rule`, with a fixed text that does not claim a rule refused it; main moved stays
+  `MainMoved` and main unreadable stays `PushFailed`; the reason text is never read. Tests: a local
+  bare remote whose `pre-receive` hook refuses, one that moves main and refuses, an `answer.rs` unit
+  test and a `landing.rs` end-to-end test. The docs half (`.github/workflows/` goes by pull request)
+  is in the 28 November STATE record. Whether GitHub also refuses the `Prepare` push of
+  `refs/tessel/candidate/*` carrying a workflow change is not known; only the dogfood token can show
+  it (Felix or the lander), before the dogfood upgrade. Done: a refused push to `main` rejects the
+  claim after one test run, and the upgrade waits for it.
 - [ ] **LANDER-SIGNAL-ALL-SITES** — S; from LANDER-SIGNAL-NUMBER's vote (VOTE-1, VOTE-2, VOTE-3).
   Eight sites still print `exit None` for a git killed by a signal, the refusal an agent sees among
   them: `tessel-server/src/landing/answer.rs:25` (`git_note`), `git_read.rs:59` and `:94`,
