@@ -1311,6 +1311,16 @@ async fn a_declined_land_answers_one_rule_refusal_with_only_the_porcelain_line()
         !message.contains("remote: declined"),
         "stderr is not carried: {message}"
     );
+    let lines = log_lines_with("landing-land-declined");
+    let line = lines
+        .iter()
+        .find(|line| line.contains("the git host declined the push to main"))
+        .ok_or("the decline is logged")?;
+    assert!(
+        line.contains("remote: declined"),
+        "the push's stderr is in the operator log: {line}"
+    );
+    assert!(!line.contains('\n'), "quoted, one line: {line:?}");
     assert_eq!(repos.main_head(), before, "main was not written");
     assert_eq!(runner.runs(), 1, "the tests ran once");
     Ok(())

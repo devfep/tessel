@@ -552,11 +552,11 @@ fn the_object_check_lists_the_head_not_the_base_and_fails_on_a_missing_object() 
     let command = git().objects_present_command(&workspace(), &sha('a'), &sha('b'));
     let words = argv(&command);
     let (base, head) = ("a".repeat(40), "b".repeat(40));
-    let tail = ["rev-list", "--objects", "--missing=error"].map(str::to_owned);
+    let tail = ["rev-list", "--objects", "--quiet", "--missing=error"].map(str::to_owned);
     let at = words.iter().position(|w| *w == tail[0]).expect("rev-list");
-    assert_eq!(words[at..at + 3], tail, "{words:?}");
+    assert_eq!(words[at..at + 4], tail, "{words:?}");
     assert_eq!(
-        words[at + 3..],
+        words[at + 4..],
         [head, "--not".to_owned(), base],
         "{words:?}"
     );
