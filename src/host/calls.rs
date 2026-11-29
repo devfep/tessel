@@ -341,7 +341,7 @@ fn rule_refusal_log(repo: &str, answer: &CallAnswer) -> Option<Output> {
     };
     let quoted = bounded_quote(message);
     Some(Output::Log {
-        line: format!("coordinator {repo}: a rule ({rule:?}) refused the merge: {quoted}"),
+        line: format!("coordinator {repo}: the merge was refused ({rule:?}): {quoted}"),
     })
 }
 
@@ -1050,7 +1050,7 @@ mod tests {
             unreachable!("a rule refusal is logged");
         };
         assert!(
-            line.starts_with("coordinator acme/demo: a rule (ProtectedRef) refused"),
+            line.starts_with("coordinator acme/demo: the merge was refused (ProtectedRef)"),
             "{line}"
         );
         assert!(

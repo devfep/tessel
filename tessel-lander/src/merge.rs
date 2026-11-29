@@ -530,12 +530,15 @@ pub fn land(
             }
         }
         // Main reads back at the base. Only now is a `[remote rejected]` line a decline and not a
-        // lost lock race, which prints the same marker while main moves.
-        Some(_) if push_declined(&result, head) => MergeOutcome::PushRefused {
-            base: base.clone(),
-            head: head.clone(),
-            result,
-        },
+        // lost lock race, which prints the same marker while main moves. A workspace that lost
+        // objects of the head makes the remote reject its pack with the same marker: that is ours.
+        Some(_) if push_declined(&result, head) && workspace_intact(ctx, workspace, update)? => {
+            MergeOutcome::PushRefused {
+                base: base.clone(),
+                head: head.clone(),
+                result,
+            }
+        }
         Some(_) | None => MergeOutcome::PushFailed {
             base: base.clone(),
             head: head.clone(),
@@ -543,6 +546,17 @@ pub fn land(
         },
     };
     Ok(outcome)
+}
+
+/// Whether the workspace still holds every object of the push. Only git's exit status is read.
+fn workspace_intact(
+    ctx: &MergeContext<'_>,
+    workspace: &Workspace,
+    update: &PushUpdate,
+) -> Result<bool, MergeError> {
+    let PushUpdate { base, head } = update;
+    let checked = ctx.run(&ctx.git.objects_present_command(workspace, base, head))?;
+    Ok(checked.success())
 }
 
 /// Whether git's `--porcelain` output marks the push of `head` to main `[remote rejected]`: the

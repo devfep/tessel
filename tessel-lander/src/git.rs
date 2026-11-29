@@ -378,6 +378,29 @@ impl Git {
         )
     }
 
+    /// Exit 0 when every object of the commits in `head` that `base` does not hold is in the
+    /// workspace. Reads only the workspace, and prints nothing the caller reads: a push the remote
+    /// declined for a damaged workspace is told from one it declined by its own say by this exit.
+    pub fn objects_present_command(
+        &self,
+        workspace: &Workspace,
+        base: &Sha,
+        head: &Sha,
+    ) -> GitCommand {
+        self.local(
+            workspace,
+            &[
+                "rev-list",
+                "--objects",
+                "--missing=error",
+                head.as_str(),
+                "--not",
+                base.as_str(),
+            ],
+            LOCAL_TIMEOUT,
+        )
+    }
+
     /// Exit 0 when `ancestor` is a commit on the history of `descendant`, 1 when it is not.
     pub fn ancestor_command(
         &self,

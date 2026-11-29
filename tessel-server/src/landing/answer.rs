@@ -23,6 +23,17 @@ fn refused(refusal: Refusal) -> CallAnswer {
     CallAnswer::Refused { refusal }
 }
 
+/// The `--porcelain` lines of refs that git did not push (they start with `!`), cut to
+/// `MAX_LOGGED_CHARS`. The remote's reason is in them: untrusted, for the log only.
+fn porcelain_ref_lines(output: &GitOutput) -> String {
+    let lines: Vec<&str> = output
+        .stdout
+        .lines()
+        .filter(|line| line.starts_with('!'))
+        .collect();
+    lines.join("\n").chars().take(MAX_LOGGED_CHARS).collect()
+}
+
 fn git_note(output: &GitOutput) -> String {
     format!(
         "exit {:?}, stderr {}",
@@ -129,11 +140,18 @@ pub fn land_answer(repo: &str, outcome: MergeOutcome) -> CallAnswer {
         MergeOutcome::GitFailed { result } => infrastructure(repo, "git", &git_note(&result)),
         // The host declined the push and main stayed at the base. Nothing says it will accept it
         // later, and an unfenced Land rejects the work on this answer; a fenced one waits.
-        MergeOutcome::PushRefused { result, .. } => {
-            tracing::warn!(repo, note = %git_note(&result), "the git host declined the push to main");
+        MergeOutcome::PushRefused { base, head, result } => {
+            let message = porcelain_ref_lines(&result);
+            tracing::warn!(
+                repo,
+                %base,
+                %head,
+                line = %quote(&message, MAX_LOGGED_CHARS),
+                "the git host declined the push to main"
+            );
             refused(Refusal::Rule {
                 rule: RuleKind::ProtectedRef,
-                message: result.stderr.chars().take(MAX_LOGGED_CHARS).collect(),
+                message,
             })
         }
         MergeOutcome::PushFailed { result, .. } => infrastructure(repo, "push", &git_note(&result)),
@@ -309,12 +327,16 @@ mod tests {
 
     #[test]
     fn a_push_the_host_declined_is_a_rule_refusal_whose_message_is_bounded_and_not_read() {
-        let long = format!("remote: {}", "x".repeat(MAX_LOGGED_CHARS * 2));
-        let refused_push = |stderr: &str| MergeOutcome::PushRefused {
+        let long = format!(
+            "!\tb:main\t[remote rejected] ({})",
+            "x".repeat(MAX_LOGGED_CHARS * 2)
+        );
+        let refused_push = |stdout: &str| MergeOutcome::PushRefused {
             base: sha('a'),
             head: sha('b'),
             result: GitOutput {
-                stderr: stderr.to_string(),
+                stdout: format!("To remote\n{stdout}\nDone\n"),
+                stderr: "remote: not this".to_string(),
                 ..git_output()
             },
         };
@@ -326,13 +348,16 @@ mod tests {
         };
         assert_eq!(rule, RuleKind::ProtectedRef);
         assert_eq!(message.chars().count(), MAX_LOGGED_CHARS);
-        assert!(message.starts_with("remote: x"), "{message}");
-        let short = land_answer("r", refused_push("remote: no"));
+        assert!(
+            message.starts_with("!\tb:main\t[remote rejected] (x"),
+            "{message}"
+        );
+        let short = land_answer("r", refused_push("!\ta:b\t[remote rejected] (no)"));
         assert_eq!(
             short,
             refused(Refusal::Rule {
                 rule: RuleKind::ProtectedRef,
-                message: "remote: no".to_string()
+                message: "!\ta:b\t[remote rejected] (no)".to_string()
             })
         );
     }

@@ -181,8 +181,8 @@ fn refused_reason(kind: RuleKind) -> &'static str {
     match kind {
         RuleKind::NoLander => "this server has no lander configured; nothing can land until one is",
         RuleKind::ProtectedRef => {
-            "the git host declined the update to main; an operator must look at the \
-             server log"
+            "the git host declined the update to main; submit again once, and if it is declined \
+             again an operator must look at the server log"
         }
         RuleKind::RequiredCheck => {
             "the git host requires a check on main that has not passed; an operator must \
@@ -1332,8 +1332,8 @@ mod tests {
             ),
             (
                 RuleKind::ProtectedRef,
-                "the git host declined the update to main; an operator must look at the \
-                 server log",
+                "the git host declined the update to main; submit again once, and if it is \
+                 declined again an operator must look at the server log",
             ),
             (
                 RuleKind::RequiredCheck,
