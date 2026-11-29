@@ -2355,19 +2355,24 @@ Lane B:
   every merge-path report of a git killed by a signal names the signal.
 - [ ] **LAND-MOVED-DOUBTED-HEAD** — S, merge path (`src/coordinator/merging`: a vote); found 29
   November by GIT-VERSION-IN-DOUBT's design review
-  (`~/tessel-orch-notes/2026-11-29/lane-a/git-version-in-doubt/DESIGN-REVIEW-1.md`), not yet
-  confirmed by a test. At the `Land` stage a `MainMoved` answer ends the doubt
-  (`src/coordinator/merging/doubt.rs` ~409-413) without asking whether the doubted head landed,
-  while the `Prepare` and `Test` stages ask first (`merging.rs` ~528-540). When the doubted pair's
-  head (H1) differs from the in-flight `Land`'s head (H2), as after a git upgrade changes the
-  rebase, a late copy of `Land(L, H1)` that fetched its candidate ref before the sweep can push H1;
-  `Land(L, H2)` then gets `MainMoved`, and tested work on main counts as a move of main and can be
-  rejected at its next `Prepare` (rule 6). The window is narrow; the simulator cannot show it (its
-  heads are deterministic, `src/sim/lander.rs` ~516, ~530). Proposed fix: on a Land-stage
-  `MainMoved` whose doubted head differs from the `Land`'s head, reconcile the doubted pair first.
-  Lane A's DESIGN-2 confirms or refutes it from the code and says whether the fix stays inside the
-  CORE-LATE-LAND decision (if not, it is Felix's). Done: a `stages.rs` unit test shows `Reconcile(L,
-  H1)` sent after such a `MainMoved`, and fails without the fix.
+  (`~/tessel-orch-notes/2026-11-29/lane-a/git-version-in-doubt/DESIGN-REVIEW-1.md`), confirmed from
+  the code by lane A's DESIGN-2
+  (`~/tessel-orch-notes/2026-11-29/lane-a/git-version-in-doubt/DESIGN-2.md`), not yet by a test. At
+  the `Land` stage a `MainMoved` answer ends the doubt (`src/coordinator/merging/doubt.rs` ~409-413)
+  without asking whether the doubted head landed, while the `Prepare` and `Test` stages ask first
+  (`merging.rs` ~528-540). When the doubted pair's head (H1) differs from the in-flight `Land`'s
+  head (H2), as after a git upgrade changes the rebase, a late copy of `Land(L, H1)` that fetched
+  its candidate ref before the sweep can push H1; `Land(L, H2)` then gets `MainMoved`, and tested
+  work on main counts as a move of main. Its next `Prepare` is `git rebase --onto H1`
+  (`tessel-lander/src/git.rs` ~464-482), which can conflict and reject work that is already on main
+  (rule 6), or apply cleanly and land a second, differently merged copy of it (the STATE reader's
+  finding; not yet checked against git's handling of already-applied commits). The window is narrow;
+  the simulator cannot show it (its heads are deterministic, `src/sim/lander.rs` ~516, ~530).
+  Proposed fix: on a Land-stage `MainMoved` whose doubted head differs from the `Land`'s head,
+  reconcile the doubted pair first. Lane A's DESIGN-2 confirms or refutes it from the code and says
+  whether the fix stays inside the CORE-LATE-LAND decision (if not, it is Felix's). Done: a
+  `stages.rs` unit test shows `Reconcile(L, H1)` sent after such a `MainMoved`, and fails without
+  the fix.
 - [ ] **GIT-VERSION-IN-DOUBT** — S; from SIM-DOUBT-TEST-ANSWER's review. A rebase is deterministic
   only for one git binary: the lander runs the `git` on `PATH` with a 2.31 floor
   (`tessel-lander/src/git.rs:127-147`), and git's default merge strategy moved from recursive to ort
