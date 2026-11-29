@@ -35,8 +35,17 @@ fn commit_a(agent: &Agent) -> Result<String> {
 
 /// Claims src/a.rs with `claim_extra`, commits, submits with `submit_args` and returns the note.
 async fn note_after(claim_extra: &[&str], submit_args: &[&str]) -> Result<String> {
+    note_of_intent("fix a", claim_extra, submit_args).await
+}
+
+/// Like [`note_after`], for the daemon started with `intent`.
+async fn note_of_intent(
+    intent: &str,
+    claim_extra: &[&str],
+    submit_args: &[&str],
+) -> Result<String> {
     let (_fake, a1) = world().await?;
-    a1.start("fix a")?;
+    a1.start(intent)?;
     let mut claim = vec!["claim", "src/a.rs"];
     claim.extend_from_slice(claim_extra);
     assert_eq!(a1.tessel(&claim)?.code, 0);
@@ -98,5 +107,26 @@ async fn an_entry_over_the_bound_is_cut_and_says_so() -> Result<()> {
         "{note}"
     );
     assert!(!note.contains(&"e".repeat(501)), "{note}");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_intent_over_the_bound_is_cut_and_says_so_and_one_at_the_bound_is_whole() -> Result<()> {
+    let long = "i".repeat(600);
+    let note = note_of_intent(&long, &[], &["--evidence", "e1"]).await?;
+    let first = note.lines().next().unwrap_or_default();
+    assert_eq!(
+        first,
+        format!("intent: {}...[cut]", "i".repeat(500)),
+        "{note}"
+    );
+
+    let whole = "i".repeat(500);
+    let note = note_of_intent(&whole, &[], &["--evidence", "e1"]).await?;
+    assert_eq!(
+        note.lines().next(),
+        Some(format!("intent: {whole}").as_str()),
+        "{note}"
+    );
     Ok(())
 }
