@@ -44,17 +44,20 @@ failed at start-up with no jobs (46219096822, 46219096837, 46219096869; GitHub g
 the first runs on the next head, `70702c7`, passed (27 checks); #143 was closed unmerged and its
 branch deleted. On `bc92504` CI (46222350989), the Adapter suite (46222351020) and Own users
 (46222351254) passed. The deployed server still runs the older build, so the new rule applies only
-after the upgrade. Two runs broke the 22 load cap: a voter of HOST-EXPIRY-CLAIMS-CHECK ran about 10
-s of cargo at a 1-minute load of 47 (`vote-host-expiry-claims-check/VOTE-2.md`), and lane B's server
-gate step of LANDER-SIGNAL-ALL-SITES started at 35. The load came, by inference from `ps`, from
-processes that are not ours (a VM and `mediaanalysisd`; the orchestrator read 88 at 04:05 UTC, with
-no tessel cargo running); the lane gate scripts now wait for the load to fall under 22 before taking
-the cargo lock. In flight: HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, `2c14be7` on `fba2ee5`;
-votes 2 and 3 "Yes", vote 1 waiting; it rebases onto `bc92504` before its submit) and
-LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC from `bc92504`, built as `e928f71`, `dcb5dcb`;
-its vote runs while the lane adds tests for two sites and mutants of its `tessel-server` edits).
-Notes for both lanes are in `~/tessel-orch-notes/2026-11-29/`. Claim 243 (the orchestrator's,
-`docs/ROADMAP.md` and `docs/dogfood.md`) covers this record and is released after its merge.
+after the upgrade. Three runs broke the 22 load cap: a voter of HOST-EXPIRY-CLAIMS-CHECK ran about
+10 s of cargo at a 1-minute load of 47 (`vote-host-expiry-claims-check/VOTE-2.md`), and lane B's
+server gate step of LANDER-SIGNAL-ALL-SITES started at 35. The load came, by inference from `ps`,
+from processes that are not ours (a VM and `mediaanalysisd`; the orchestrator read 88 at 04:05 UTC,
+with no tessel cargo running); the lane gate scripts now wait for the load to fall under 22 before
+taking the cargo lock. A third: voter 1 of LANDER-SIGNAL-ALL-SITES started a cached `tessel-server`
+test of a few seconds at 38 (`vote-lander-signal-all-sites/VOTE-1.md`); voters are now told to read
+`sysctl -n vm.loadavg` right before each cargo call. In flight: HOST-EXPIRY-CLAIMS-CHECK (lane A,
+claim 242, `2c14be7` on `fba2ee5`; votes 2 and 3 "Yes", vote 1 waiting; it rebases onto `bc92504`
+before its submit) and LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC from `bc92504`, built
+as `e928f71`, `dcb5dcb`; its vote runs while the lane adds tests for two sites and mutants of its
+`tessel-server` edits). Notes for both lanes are in `~/tessel-orch-notes/2026-11-29/`. Claim 243
+(the orchestrator's, `docs/ROADMAP.md` and `docs/dogfood.md`) covers this record and is released
+after its merge.
 **Earlier (28 November 12:10 UTC, a checkpoint):** Main and the coordinator's head at `a6976df`;
 CI and the Adapter suite passed on `02006e2` and `87279e0`; on `a6976df` the Adapter suite and Own
 users passed, and CI was still running at 12:10 UTC. `02006e2`'s changed-lines job checks only that
@@ -2242,12 +2245,13 @@ Lane B:
   it (Felix or the lander), before the dogfood upgrade. Done: a refused push to `main` rejects the
   claim after one test run, and the upgrade waits for it.
 - [ ] **LANDER-SIGNAL-ALL-SITES** — S; from LANDER-SIGNAL-NUMBER's vote (VOTE-1, VOTE-2, VOTE-3).
-  Eight sites still print `exit None` for a git killed by a signal, the refusal an agent sees among
-  them: `tessel-server/src/landing/answer.rs:25` (`git_note`), `git_read.rs:59` and `:94`,
-  `staged.rs:44`, and `tessel-lander/src/candidate.rs:89`, `:116`, `:158` and `:190`; `holds_in` and
-  `main_and_ancestors` drop the status; the `run.rs` signal test does not assert `Some(9)`. Show the
-  signal there (`GitOutput` carries it), with a test. Done: every merge-path report of a git killed
-  by a signal names the signal.
+  Eight sites still print `exit None` for a git killed by a signal (all of them operator log lines;
+  none reaches an agent, by its VOTE-1 on 29 November, which corrects this row's "the refusal an
+  agent sees among them"): `tessel-server/src/landing/answer.rs:25` (`git_note`), `git_read.rs:59`
+  and `:94`, `staged.rs:44`, and `tessel-lander/src/candidate.rs:89`, `:116`, `:158` and `:190`;
+  `holds_in` and `main_and_ancestors` drop the status; the `run.rs` signal test does not assert
+  `Some(9)`. Show the signal there (`GitOutput` carries it), with a test. Done: every merge-path
+  report of a git killed by a signal names the signal.
 - [ ] **GIT-VERSION-IN-DOUBT** — S; from SIM-DOUBT-TEST-ANSWER's review. A rebase is deterministic
   only for one git binary: the lander runs the `git` on `PATH` with a 2.31 floor
   (`tessel-lander/src/git.rs:127-147`), and git's default merge strategy moved from recursive to ort
