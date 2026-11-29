@@ -4072,10 +4072,17 @@ fn grants_to(kit: &Testkit, sock: SocketId) -> usize {
         .count()
 }
 
-/// How many stored claims `agent` holds.
+/// How many stored claims `agent` holds. Every stored claim must carry an `agent` string, so a
+/// renamed field fails here and does not read as zero.
 fn claims_held_by(kit: &Testkit, agent: &str) -> usize {
     let state = state(kit);
     let claims = state["claims"].as_object().expect("claims is an object");
+    for claim in claims.values() {
+        assert!(
+            claim["agent"].is_string(),
+            "a stored claim names its agent: {claim}"
+        );
+    }
     claims
         .values()
         .filter(|claim| claim["agent"] == agent)
@@ -4084,9 +4091,9 @@ fn claims_held_by(kit: &Testkit, agent: &str) -> usize {
 
 /// The closed waiter `agent`, whose socket is `sock`, was never granted, waits for nothing and
 /// holds no claim. The stored claims are the check that holds when a socket drops what it is
-/// sent: a release that grants the dead waiter sends nothing the testkit's `received` shows (a
-/// real adapter drops sends to a closed socket, and so does the host's own plan), but x.rs is then
-/// held by `agent`. A test of a closed or failed waiter ends with this call.
+/// sent: a real adapter drops sends to a closed socket (the host still plans them), so a grant to
+/// the dead waiter can leave nothing in `received`, but its scope is then held by `agent`. A test
+/// of a closed or failed waiter ends with this call.
 fn dead_waiter_gone(kit: &Testkit, sock: SocketId, agent: &str) {
     assert_eq!(grants_to(kit, sock), 0, "the closed waiter was granted");
     assert!(!queued(kit, agent), "the closed waiter still waits");
@@ -4097,12 +4104,10 @@ fn dead_waiter_gone(kit: &Testkit, sock: SocketId, agent: &str) {
     );
 }
 
-/// The closed waiter `a2` was never granted, holds no queued request and leaves no claim held
-/// once a1's release ran. A release that ran before the withdrawal grants x.rs to the dead a2,
-/// and the testkit's record of sends to a closed socket would show that only in `grants_to`
-/// (a real socket drops them): the stored claims are the check that holds either way.
+/// Like `dead_waiter_gone` for `a2`, and no claim of anyone is left held once a1's release ran.
 fn withdrawn_before_grant(kit: &Testkit, a2: SocketId) {
-    dead_waiter_gone(kit, a2, "a2");
+    assert_eq!(grants_to(kit, a2), 0, "the closed waiter was granted");
+    assert!(!queued(kit, "a2"), "the closed waiter still waits");
     let claims = &state(kit)["claims"];
     assert_eq!(
         claims,
