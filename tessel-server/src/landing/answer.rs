@@ -235,6 +235,26 @@ mod tests {
         }
     }
 
+    fn real_output(script: &str) -> GitOutput {
+        let command = tessel_lander::git::GitCommand {
+            argv: ["/bin/sh", "-c", script].map(Into::into).to_vec(),
+            dir: std::env::temp_dir(),
+            env: std::collections::BTreeMap::new(),
+            timeout: std::time::Duration::from_secs(30),
+        };
+        tessel_lander::run::run(&command).unwrap()
+    }
+
+    #[test]
+    fn a_git_killed_by_a_signal_is_noted_with_the_signal_and_an_exit_with_its_code() {
+        let killed = git_note(&real_output("echo oops >&2; kill -9 $$"));
+        assert!(killed.contains("killed by signal 9"), "{killed}");
+        assert!(killed.contains("oops"), "{killed}");
+        let exited = git_note(&real_output("exit 3"));
+        assert!(exited.contains("exit code 3"), "{exited}");
+        assert!(!exited.contains("signal"), "{exited}");
+    }
+
     #[test]
     fn nothing_the_lander_decides_in_prepare_is_a_landing() {
         let merged = MergeOutcome::Merged {
