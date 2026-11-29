@@ -93,9 +93,9 @@ pub fn prepare_answer(repo: &str, outcome: MergeOutcome) -> CallAnswer {
                 repo,
                 %expected,
                 %actual,
-                "main moved under the merge; the core retries"
+                "main moved under the prepare; the core counts it as contention"
             );
-            CallAnswer::Unknown
+            CallAnswer::MainMoved
         }
         MergeOutcome::Clone { result } => infrastructure(repo, "clone", &git_note(&result)),
         MergeOutcome::GitFailed { result } => infrastructure(repo, "git", &git_note(&result)),
@@ -132,6 +132,10 @@ pub fn land_answer(repo: &str, outcome: MergeOutcome) -> CallAnswer {
             tracing::warn!(repo, %base, %head, "the candidate does not descend from its base");
             CallAnswer::CandidateMissing
         }
+        // Never `CallAnswer::MainMoved`: the lander reads main back after the push, and when that
+        // read-back cannot fetch it reports a moved main although the push landed the head
+        // (`head_is_on_main` is `false` on a failed fetch). Only `Unknown` makes the core
+        // reconcile.
         MergeOutcome::MainMoved { expected, actual } => {
             tracing::info!(repo, %expected, %actual, "main moved under the push; core reconciles");
             CallAnswer::Unknown
@@ -276,10 +280,6 @@ mod tests {
         };
         let outcomes = [
             merged,
-            MergeOutcome::MainMoved {
-                expected: sha('a'),
-                actual: sha('c'),
-            },
             MergeOutcome::Clone {
                 result: git_output(),
             },

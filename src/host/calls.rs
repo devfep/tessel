@@ -150,6 +150,11 @@ pub fn merge_outcome_of(request: &Request, answer: &CallAnswer) -> MergeOutcome 
             base: base.clone(),
             head: head.clone(),
         },
+        // Main moved between the pin and the lander's clone: contention, counted as a move. A
+        // `Prepare` pushes nothing, so nothing is in doubt. A `Test` or a `Land` never gets this
+        // answer (the adapter answers a `Land` that finds main moved `Unknown`: it may have
+        // pushed first), so there it is an answer of the wrong kind, like any other.
+        (Request::Prepare { .. }, CallAnswer::MainMoved) => MergeOutcome::MainMoved {},
         (Request::Test { .. }, CallAnswer::Tested) => MergeOutcome::Tested {},
         // The base of the landing is the one the call was made with.
         (Request::Land { base, .. }, CallAnswer::Landed { head }) => MergeOutcome::Merged {
@@ -167,7 +172,6 @@ pub fn merge_outcome_of(request: &Request, answer: &CallAnswer) -> MergeOutcome 
             | CallAnswer::Head { .. }
             | CallAnswer::Reconciled { .. }
             | CallAnswer::CandidateMissing
-            | CallAnswer::MainMoved
             | CallAnswer::Refused { .. }
             | CallAnswer::Unknown,
         )
