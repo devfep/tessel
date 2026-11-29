@@ -38,7 +38,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use crate::run::{describe_exit, run, RunError};
+use crate::run::{describe_exit, GitRunner, RunError, SystemRunner};
 use crate::types::Sha;
 use crate::workspace::Workspace;
 
@@ -54,8 +54,9 @@ const CLONE_TIMEOUT: Duration = Duration::from_secs(60);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 /// The timeout of the quick local commands (base, verify, merge-base, diff, head, show).
 pub const LOCAL_TIMEOUT: Duration = Duration::from_secs(6);
-/// Upper bound on the quick local git commands of one merge; the time budget is sized from it.
-pub const LOCAL_GIT_COMMANDS_MAX: usize = 8;
+/// Upper bound on the quick local git commands of one merge, the version check among them; the
+/// time budget is sized from it.
+pub const LOCAL_GIT_COMMANDS_MAX: usize = 9;
 const REBASE_TIMEOUT: Duration = Duration::from_secs(30);
 const TEST_TREE_TIMEOUT: Duration = Duration::from_secs(30);
 const PUSH_TIMEOUT: Duration = Duration::from_secs(30);
@@ -265,7 +266,13 @@ impl Git {
     /// differs from the last supported one is kept for [`Git::take_version_change`]; one below
     /// the floor is refused and is not a reading.
     pub fn check_version(&self) -> Result<String, CommandError> {
-        let output = run(&self.command(&["--version"], LOCAL_TIMEOUT))
+        self.check_version_with(&SystemRunner)
+    }
+
+    /// [`Git::check_version`] through `runner`, the one a merge runs its git commands with.
+    pub fn check_version_with(&self, runner: &dyn GitRunner) -> Result<String, CommandError> {
+        let output = runner
+            .run(&self.command(&["--version"], LOCAL_TIMEOUT))
             .map_err(|source| CommandError::VersionCheck { source })?;
         if !output.success() || output.stdout.trim().is_empty() {
             return Err(CommandError::VersionFailed {

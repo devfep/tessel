@@ -33,11 +33,11 @@ fn say_version(file: &Path, line: &str) {
     fs::write(file, format!("{line}\n")).expect("write the version");
 }
 
-fn change(was: &str, now: &str) -> Option<VersionChange> {
-    Some(VersionChange {
+fn change(was: &str, now: &str) -> VersionChange {
+    VersionChange {
         was: was.to_owned(),
         now: now.to_owned(),
-    })
+    }
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn each_prepare_checks_the_floor_and_a_change_of_version_is_reported_once() {
     prepare(&repos).expect("2.45 prepares");
     assert_eq!(
         repos.git().take_version_change(),
-        change("git version 2.40.0", "git version 2.45.0")
+        Some(change("git version 2.40.0", "git version 2.45.0"))
     );
     prepare(&repos).expect("2.45 prepares again");
     assert_eq!(repos.git().take_version_change(), None, "reported once");
@@ -104,6 +104,6 @@ fn each_prepare_checks_the_floor_and_a_change_of_version_is_reported_once() {
     prepare(&repos).expect("2.34 is the floor");
     assert_eq!(
         repos.git().take_version_change(),
-        change("git version 2.45.0", "git version 2.34.0")
+        Some(change("git version 2.45.0", "git version 2.34.0"))
     );
 }

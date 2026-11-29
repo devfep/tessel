@@ -101,6 +101,7 @@ enum GitStep {
     Push,
     Ancestor,
     Intact,
+    Version,
 }
 
 impl GitStep {
@@ -120,6 +121,7 @@ impl GitStep {
             GitStep::Push => "push",
             GitStep::Ancestor => "ancestor",
             GitStep::Intact => "intact",
+            GitStep::Version => "version",
         }
     }
 }
@@ -136,6 +138,7 @@ fn git_step(command: &GitCommand) -> GitStep {
         (" clone ", GitStep::Clone),
         (" fetch ", GitStep::Fetch),
         ("origin/main^{commit}", GitStep::Base),
+        (" --version", GitStep::Version),
         (" rev-list ", GitStep::Intact),
         ("--quiet", GitStep::Exists),
         (" for-each-ref ", GitStep::Reachable),
@@ -207,6 +210,7 @@ fn default_reply(step: GitStep) -> Reply {
         | GitStep::Conflicts
         | GitStep::Push
         | GitStep::Intact => out(0, ""),
+        GitStep::Version => out(0, "git version 2.56.0\n"),
         // The head is not an ancestor of main unless a test says it is.
         GitStep::Ancestor => exit(1),
     }
@@ -510,6 +514,7 @@ fn fetches_revokes_the_reads_verifies_rebases_tests_then_mints_and_revokes_the_w
     assert_eq!(
         harness.events(),
         strings(&[
+            "git:version",
             "git:clone",
             "git:fetch",
             "revoke-reads",
@@ -1081,7 +1086,7 @@ fn runs_nothing_after_a_failed_revocation_of_the_read_tokens() {
     assert!(matches!(error, MergeError::ReadAccessNotRevoked), "{error}");
     assert_eq!(
         harness.events(),
-        strings(&["git:clone", "git:fetch", "revoke-reads"])
+        strings(&["git:version", "git:clone", "git:fetch", "revoke-reads"])
     );
 }
 
@@ -1589,7 +1594,10 @@ fn a_clone_that_cannot_run_still_revokes_the_read_tokens_and_runs_nothing_after(
         matches!(error, MergeError::Clone(CloneError::Run(_))),
         "{error}"
     );
-    assert_eq!(harness.events(), strings(&["git:clone", "revoke-reads"]));
+    assert_eq!(
+        harness.events(),
+        strings(&["git:version", "git:clone", "revoke-reads"])
+    );
 }
 
 #[test]
