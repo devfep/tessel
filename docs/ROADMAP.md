@@ -732,16 +732,22 @@ by 25 October; the coordinator denied lane A `src/merge.rs` and `docs/configurat
 lane B `src/coordinator/verifying.rs` (three times), each while the other lane held it, and the
 denied lane claimed the file after the holder landed or left it to a follow-up. In flight (votes and
 briefs in `~/tessel-orch-notes/2026-11-29/`):
-- DAEMON-INTENT-UPDATE (lane B, branch task-daemon-intent-update from `2ac661b`; tessel-cli; a plan
-  first, a stop if it needs a wire change; an Opus review follows; `lane-b/daemon-intent-update/`).
+- DAEMON-INTENT-UPDATE (lane B, claim 249, `a87c922`, `dc1ce30`, `52b4bbc` on `2ac661b`; a new
+  `tessel intent` command over the local CLI-daemon socket, no wire change; Opus REVIEW-1 "Yes with
+  changes": with an open, unsubmitted claim a later claim amends it under the old intent while the
+  note carries the new one, so `tessel intent` must refuse then; the submit note also takes the
+  intent raw, so a newline can forge a note line; fix pass 1 runs; `lane-b/daemon-intent-update/`).
 - GIT-VERSION-IN-DOUBT, design only (lane A, branch task-git-version-in-doubt at `843fa37`, no
   claim; DESIGN-1 recommends the lander re-read `git --version` at each `Prepare` and log a change,
   with no wire, stored-state or core change, and argues the row overstates the risk (a new head on
   the leased base is tested again); its Opus design review, "Yes with changes", agreed no untested
   tree can land, found that a git change can still lead to tested work being rejected (row
   LAND-MOVED-DOUBTED-HEAD), confirmed git 2.34 made `ort` the default merge strategy, and asked for
-  the floor to be re-checked at each `Prepare`; lane A writes DESIGN-2;
-  `lane-a/git-version-in-doubt/`).
+  the floor to be re-checked at each `Prepare`; DESIGN-2 (08:08 UTC) confirms
+  LAND-MOVED-DOUBTED-HEAD from the code, proposes going through `reconcile_before_ending` for the
+  doubted pair on a fenced Land-stage `MainMoved` (no wire or stored-state change), says that stays
+  inside the CORE-LATE-LAND decision, and recommends raising the git floor to 2.34; the design
+  reviewer re-checks it, the double-landing case included; `lane-a/git-version-in-doubt/`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
   `ServerMsg::MergeDoubt` with no version bump, against invariant 13); Felix put that to a vote,
   three Opus voters all chose to keep it with changes, and the orchestrator merged their
@@ -2386,6 +2392,10 @@ Lane B:
   releases every claim, so a lane on its second task carries the intent in its notes by hand. Let a
   running daemon take a new intent without releasing claims. Done: `tessel status` shows the new
   intent and the claims stay held.
+- [ ] **DAEMON-INTENT-MCP** — S, CLI; from DAEMON-INTENT-UPDATE's review (29 November). `tessel
+  intent` has no MCP tool (`tessel-cli/tests/mcp.rs` pins seven), so an agent that reaches tessel
+  only through MCP cannot change its intent. Add the tool with the same refusal while a claim is
+  open. Done: the MCP tool list includes it and a test drives it.
 - [x] **REPLAY-COMMIT-BEFORE-PAGE-DOC** (`1209a4a`..`843fa37`, landed by the server 29 November;
   merge-path vote, re-check 3-0 "Yes" on `bf71bbd`;
   `~/tessel-orch-notes/2026-11-29/vote-replay-commit-before-page-doc/`) — S; from
