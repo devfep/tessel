@@ -878,14 +878,15 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); RESOLVE-DOCS-KEPT-HEADS (lane A;
-a vote), KEPT-HEADS-CAP-WARN (merge path: a vote) and SIM-LAND-DOUBTED-OTHER-HEAD;
-LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote
-question); TESSEL-ON-PATH with the dogfood upgrade (which brings LANDER-WORKFLOW-SCOPE, `tessel
-intent`, the git floor and the doubted-head fixes to the deployed build); CLAIM-LEASE-LAPSE's code
-on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim
-153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts
-local connections on a world-writable socket; he closes it before the accounts move.
+**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); KEPT-HEADS-CAP-WARN (lane A,
+building; a vote) and SIM-LAND-DOUBTED-OTHER-HEAD (lane B, building; a review), then
+LAND-MAINMOVED-UNREACHABLE (design); LANE-GATE-MUTANTS' other half (the orchestrator cites
+`BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which
+brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the
+deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of
+SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips
+R20, an M5 done check). Felix's Homebrew postgres trusts local connections on a world-writable
+socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2492,8 +2493,14 @@ Lane B:
   is unsafe once kept heads exist (`docs/dogfood.md`, "To settle it by hand"); and the
   `--not-landed` help's "(git changed)" should also name a change of the lander's build. Done also:
   the doubt line gives the condition the runbook gives.
-- [ ] **RESOLVE-DOCS-KEPT-HEADS** — S, `tessel-server` admin and CLI help (sensitive: a vote), docs
-  only; from PR #154's STATE read and VOTE-3's runbook check (29 November). Since
+- [x] **RESOLVE-DOCS-KEPT-HEADS** (`13bb507`..`c03cc78`, landed by the server 29 November, held and
+  approved on the vote; merge-path vote 2-1 "No (must-fix)" on `6b7e94a` (rule 6: `--not-landed` was
+  called safe whatever main is, false once kept heads exist), fix pass 2, re-check 3-0 "Yes";
+  `~/tessel-orch-notes/2026-11-29/vote-resolve-docs-kept-heads/`; as built: the `admin resolve` help
+  and doc comments say `--landed` takes a kept head, `--not-landed` keeps the doubt while heads
+  remain and is safe only when the head is not on main or nothing changed, and the cap comment says
+  a sixth head; the runbook's side is #155) — S, `tessel-server` admin and CLI help (sensitive: a
+  vote), docs only; from PR #154's STATE read and VOTE-3's runbook check (29 November). Since
   LAND-DOUBTED-HEADS-KEPT (`7784fed`) `admin resolve --landed` takes the journaled head or a kept
   earlier one and `--not-landed` drops one pair per answer, the claim staying in doubt while kept
   heads remain; `Answer::Landed`, `Answer::NotLanded` and `resolve`'s doc
@@ -2557,6 +2564,22 @@ Lane B:
   sent straight to `Land`, the cap's wait) all counted 0 in a 300-seed sweep, because the
   simulator's lander never makes a second head at one base; the same traffic should make one (a
   `Land` in doubt, then a new head on the same base), and the sweep should reach those sites.
+  Narrowed 29 November by the lane's plan, checked against the code: the Land-stage site cannot fire
+  through `tessel-server` (LAND-MAINMOVED-UNREACHABLE), so this row covers the kept-head sites;
+  Done: a sweep reaches each, and removing a kept-head safeguard by hand makes a checker fail on a
+  recorded seed.
+- [ ] **LAND-MAINMOVED-UNREACHABLE** — S, design first (`tessel-server` landing and `src/host`,
+  sensitive: a vote; a wire change needs rule 1); found 29 November by SIM-LAND-DOUBTED-OTHER-HEAD's
+  plan and checked by the orchestrator. `prepare_answer` and `land_answer`
+  (`tessel-server/src/landing/answer.rs` ~91, ~135) turn the lander's `MainMoved` into
+  `CallAnswer::Unknown`, and `merge_outcome_of` (`src/host/calls.rs` ~138-205) maps no answer to
+  `MergeOutcome::MainMoved`, so the core's `MainMoved` paths, including LAND-MOVED-DOUBTED-HEAD's
+  Land-stage site, are unreachable through `tessel-server`: a main that moved under a call takes
+  `Unknown`, a doubt and a reconcile, which is the safe route. Decide whether the sites stay as
+  defensive code for an adapter that reports `MainMoved` (say so where they are documented and in
+  the rows that call them live) or `MainMoved` is carried through `CallAnswer` (an additive field or
+  variant, rule 1). Done: the decision, and the docs or the change with a test through
+  `tessel-server`.
 - [x] **NOTE-FIELDS-ONE-LINE** (`35790d5`..`982f0ab`, landed by the server 29 November; Opus
   REVIEW-1 "Yes"; `~/tessel-orch-notes/2026-11-29/lane-b/note-fields-one-line/`; as built: each
   `--assume`, `--rejected` and `--evidence` entry is cut to 500 characters, marked `...[cut]` when
