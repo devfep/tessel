@@ -2788,3 +2788,51 @@ fn ending_a_doubt_forgets_every_kept_head() {
     let work = held.work.expect("the work");
     assert_eq!((work.doubted_land, work.earlier_lands), (None, vec![]));
 }
+
+/// `two_doubted_heads`, then main is found at the base, the current `Land` goes out again and
+/// its candidate is gone; the next `Prepare` answers the kept `HEAD`, which goes straight to
+/// `Land` and is in doubt: its `Land` is the latest, `MOVED` is the older.
+fn kept_head_land_in_doubt() -> (Coordinator, ClaimId, MergeDispatch) {
+    let (mut c, claim, reconcile) = two_doubted_heads();
+    c.reconcile_outcome(reconcile.id, &at_main(OLD), NOW + 30_000);
+    let again = c
+        .begin_merge(NOW + 30_000)
+        .expect("the current Land goes out again");
+    c.merge_outcome(again.id, &MergeOutcome::CandidateMissing {}, NOW + 30_001);
+    let prepare = c
+        .begin_merge(retry_at(&c, claim))
+        .expect("a Prepare is due");
+    let land = next_after(&mut c, &prepare, &prepared());
+    assert_eq!(stage_pair(&land), (commit(OLD), commit(HEAD)));
+    c.merge_outcome(land.id, &MergeOutcome::ServiceUnavailable, NOW + 60_000);
+    let reconcile = due_reconcile(&mut c, claim);
+    (c, claim, reconcile)
+}
+
+#[test]
+fn the_journaled_land_is_the_pair_whose_land_is_in_doubt() {
+    let (c, claim, reconcile) = kept_head_land_in_doubt();
+    assert_eq!(stage_pair(&reconcile), (commit(OLD), commit(HEAD)));
+    assert_eq!(c.journaled_land(claim), Some((commit(OLD), commit(HEAD))));
+    assert_eq!(kept(&c, claim), vec![(commit(OLD), commit(MOVED))]);
+}
+
+#[test]
+fn main_at_the_base_resends_the_land_whose_candidate_the_last_prepare_made() {
+    let (mut c, _, reconcile) = kept_head_land_in_doubt();
+    c.reconcile_outcome(reconcile.id, &at_main(OLD), NOW + 70_000);
+    let again = c.begin_merge(NOW + 70_000).expect("a Land goes out again");
+    assert_eq!(stage_pair(&again), (commit(OLD), commit(HEAD)));
+}
+
+#[test]
+fn the_operator_can_name_the_head_a_later_land_replaced() {
+    let (mut c, claim, _) = kept_head_land_in_doubt();
+    let effects = c
+        .resolve_doubt_landed_head(claim, &commit(MOVED), NOW + 80_000)
+        .expect("a kept head");
+    assert_eq!(
+        merged_span(&effects),
+        Some((Some(commit(OLD)), commit(MOVED)))
+    );
+}
