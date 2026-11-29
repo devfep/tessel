@@ -1,4 +1,4 @@
-//! `create_in` refuses a `git` older than 2.31 or with an unreadable version. This file changes
+//! `create_in` refuses a `git` older than 2.34 or with an unreadable version. This file changes
 //! `PATH` for the process, so it holds one test and nothing else runs beside it.
 
 #![expect(
@@ -42,6 +42,13 @@ fn an_old_or_unreadable_git_is_refused_by_create_in() {
     );
     assert!(error.to_string().contains("banana"), "{error}");
 
-    fake_git(&bin, "git version 2.31.0");
-    Git::create_in(&scratch.path().join("new")).expect("2.31.0 is enough");
+    fake_git(&bin, "git version 2.33.8");
+    let error = Git::create_in(&scratch.path().join("pre-ort")).expect_err("2.33 is below ort");
+    assert!(
+        matches!(error, CommandError::UnsupportedGit { .. }),
+        "{error}"
+    );
+
+    fake_git(&bin, "git version 2.34.0");
+    Git::create_in(&scratch.path().join("new")).expect("2.34.0 is enough");
 }

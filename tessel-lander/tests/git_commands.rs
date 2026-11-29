@@ -385,9 +385,9 @@ fn sha_parse_accepts_only_forty_lowercase_hex_characters() {
 }
 
 #[test]
-fn git_2_31_or_newer_is_accepted() {
+fn git_2_34_or_newer_is_accepted() {
     for version in [
-        "git version 2.31.0",
+        "git version 2.34.0",
         "git version 2.56.0\n",
         "git version 2.39.5 (Apple Git-154)",
         "git version 2.100.0",
@@ -401,6 +401,8 @@ fn git_2_31_or_newer_is_accepted() {
 #[test]
 fn older_or_unreadable_git_is_refused_naming_what_was_found() {
     for version in [
+        "git version 2.33.8",
+        "git version 2.31.0",
         "git version 2.30.9",
         "git version 2.9.0",
         "git version 1.99.0",
@@ -419,7 +421,7 @@ fn older_or_unreadable_git_is_refused_naming_what_was_found() {
             message.contains(&format!("{:?}", version.trim())),
             "{message}"
         );
-        assert!(message.contains("2.31"), "{message}");
+        assert!(message.contains("2.34"), "{message}");
     }
 }
 

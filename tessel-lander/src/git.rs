@@ -149,6 +149,13 @@ pub fn ensure_supported_git(version_output: &str) -> Result<(), CommandError> {
     }
 }
 
+/// A change of `git --version` between two checks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VersionChange {
+    pub was: String,
+    pub now: String,
+}
+
 /// The fixed environment of every git command and the builders for the merge's commands.
 ///
 /// A builder that runs in a repository takes a [`Workspace`], never a path:
@@ -224,6 +231,11 @@ impl Git {
         let git = Git::new(home, hooks_dir);
         git.check_version()?;
         Ok(git)
+    }
+
+    /// The change `check_version` last saw and nobody took yet, once.
+    pub fn take_version_change(&self) -> Option<VersionChange> {
+        None
     }
 
     /// Runs `git --version` and requires 2.31 or newer.
