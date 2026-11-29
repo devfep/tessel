@@ -2448,9 +2448,9 @@ Lane B:
   leased base is tested again. Corrected 09:49 UTC 29 November: `tessel-server` does call the
   lander's `prepare` on every `Prepare` (`tessel-server/src/landing/mod.rs` ~36 imports it as
   `merge_prepare`, called at ~418; a search for `merge::prepare` missed the alias), so the WARN is
-  wired in this row's build and no half waits; the design, its review, the lane's report and the
-  08:13 and 09:08 records all said otherwise (GIT-VERSION-IN-DOUBT VOTE-1,
-  `~/tessel-orch-notes/2026-11-29/vote-git-version-in-doubt/`).
+  wired in this row's build and no half waits; the design, its review, the lane's report, the 08:13
+  and 09:08 records and their reader, who passed it unchecked, all said otherwise
+  (GIT-VERSION-IN-DOUBT VOTE-1, `~/tessel-orch-notes/2026-11-29/vote-git-version-in-doubt/`).
 - [ ] **NOTE-FIELDS-ONE-LINE** — S, CLI; from the 29 November STATE read. `tessel submit` writes
   `--assume`, `--rejected` and `--evidence` into the commit note verbatim
   (`tessel-cli/src/submit.rs` ~327-337, its doc says so), so a newline in any of them adds a forged
