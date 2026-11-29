@@ -1927,3 +1927,39 @@ fn the_sweep_reaches_every_site_of_a_doubt_that_keeps_earlier_heads() {
         "no Prepare was asked at the cap of kept heads: {total:?}"
     );
 }
+
+#[test]
+fn a_seed_reaches_the_kept_head_sites_as_many_times_as_it_is_pinned_to() {
+    let sites = |seed| sim::run_seed(seed, Variant::Correct, &[]).kept;
+    assert_eq!(
+        sites(236),
+        sim::kept::KeptSites {
+            pair_kept: 3,
+            pair_dropped: 1,
+            kept_head_sent_to_land: 0,
+            kept_head_landed: 1,
+            prepare_at_cap: 0,
+            most_kept_at_once: 3,
+        }
+    );
+    assert_eq!(
+        sites(284),
+        sim::kept::KeptSites {
+            pair_kept: 5,
+            pair_dropped: 0,
+            kept_head_sent_to_land: 3,
+            kept_head_landed: 2,
+            prepare_at_cap: 4,
+            most_kept_at_once: 4,
+        }
+    );
+}
+
+#[test]
+fn only_a_run_whose_git_changes_drains_after_its_traffic() {
+    let drained = |seed| sim::run_seed(seed, Variant::Correct, &[]).drained;
+    assert!(drained(284) > 1, "a git-change run plays its doubt out");
+    for seed in (0..30).filter(|seed| !sim::lander::git_change_mode(*seed)) {
+        assert_eq!(drained(seed), 0, "seed {seed}");
+    }
+}

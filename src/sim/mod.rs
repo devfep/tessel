@@ -122,6 +122,8 @@ pub struct Run {
     pub failpoints: Vec<driver::Failpoint>,
     /// How often the run reached the sites of a doubt that keeps earlier heads.
     pub kept: kept::KeptSites,
+    /// How many times the clock jumped to the next wake after the traffic ended (`DRAIN_STEPS`).
+    pub drained: usize,
 }
 
 fn host_config() -> HostConfig {
@@ -157,11 +159,13 @@ pub fn run_seed(seed: u64, variant: Variant, enabled: &[Checker]) -> Run {
             break;
         }
     }
+    let mut drained = 0;
     if violations.is_empty() && lander::git_change_mode(seed) {
         for _ in 0..DRAIN_STEPS {
             if sim.wake().is_none() {
                 break;
             }
+            drained += 1;
             sim.jump_to_wake();
             sim.quiet();
             violations.extend(check::run(&sim, enabled));
@@ -188,6 +192,7 @@ pub fn run_seed(seed: u64, variant: Variant, enabled: &[Checker]) -> Run {
             .count(),
         failpoints: sim.struck().to_vec(),
         kept: kept.sites(),
+        drained,
     }
 }
 
