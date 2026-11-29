@@ -694,8 +694,13 @@ briefs in `~/tessel-orch-notes/2026-11-29/`):
 - REPLAY-COMMIT-BEFORE-PAGE-DOC (lane A, dispatched 07:40 UTC, branch
   task-replay-commit-before-page-doc from `bf153e6`; doc comments in `src/host/mod.rs`; merge path:
   a vote follows; `lane-a/replay-commit-before-page-doc/`).
-- TESTKIT-CLOSED-SENDS (lane B, dispatched 07:30 UTC, branch task-testkit-closed-sends from
-  `8813902`; merge path: a vote follows; `lane-b/testkit-closed-sends/`).
+- TESTKIT-CLOSED-SENDS (lane B, claim 247, `40ea7b3` on `8813902`, tests only in
+  `src/host/tests.rs`; the lane found one test with the gap,
+  `host_a_deferred_withdrawal_runs_before_a_release_queued_earlier`, and ends it and the two expiry
+  tests with one helper, `dead_waiter_gone` (no `Granted` received, not queued, no stored claim);
+  its mutant M4+R passes that test at `8813902` and fails it at `40ea7b3`; a merge-path vote of
+  three runs; it rebases onto `bf153e6` before its submit; `lane-b/testkit-closed-sends/`,
+  `vote-testkit-closed-sends/`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
   `ServerMsg::MergeDoubt` with no version bump, against invariant 13); Felix put that to a vote,
   three Opus voters all chose to keep it with changes, and the orchestrator merged their
@@ -773,8 +778,8 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); TESTKIT-CLOSED-SENDS (lane B,
-running) and REPLAY-COMMIT-BEFORE-PAGE-DOC (lane A, running), both `src/host`, merge path: votes;
+**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); TESTKIT-CLOSED-SENDS (lane B, in
+its vote) and REPLAY-COMMIT-BEFORE-PAGE-DOC (lane A, running), both `src/host`, merge path: votes;
 LANE-GATE-MUTANTS; GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE; TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's
 code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once
 claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres
