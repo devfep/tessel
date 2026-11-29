@@ -1302,7 +1302,15 @@ async fn a_push_to_main_the_host_declines_is_one_rule_refusal_after_one_test_run
         return Err(format!("expected a rule refusal, got {answer:?}").into());
     };
     assert_eq!(rule, RuleKind::ProtectedRef);
-    assert!(message.contains("remote: declined"), "{message}");
+    assert!(
+        message.starts_with("!\t"),
+        "only git's porcelain line: {message}"
+    );
+    assert!(message.contains("[remote rejected]"), "{message}");
+    assert!(
+        !message.contains("remote: declined"),
+        "stderr is not carried: {message}"
+    );
     assert_eq!(repos.main_head(), before, "main was not written");
     assert_eq!(runner.runs(), 1, "the tests ran once");
     Ok(())
