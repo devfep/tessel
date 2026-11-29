@@ -44,20 +44,23 @@ failed at start-up with no jobs (46219096822, 46219096837, 46219096869; GitHub g
 the first runs on the next head, `70702c7`, passed (27 checks); #143 was closed unmerged and its
 branch deleted. On `bc92504` CI (46222350989), the Adapter suite (46222351020) and Own users
 (46222351254) passed. The deployed server still runs the older build, so the new rule applies only
-after the upgrade. Three runs broke the 22 load cap: a voter of HOST-EXPIRY-CLAIMS-CHECK ran about
-10 s of cargo at a 1-minute load of 47 (`vote-host-expiry-claims-check/VOTE-2.md`), and lane B's
-server gate step of LANDER-SIGNAL-ALL-SITES started at 35. The load came, by inference from `ps`,
-from processes that are not ours (a VM and `mediaanalysisd`; the orchestrator read 88 at 04:05 UTC,
-with no tessel cargo running); the lane gate scripts now wait for the load to fall under 22 before
-taking the cargo lock. A third: voter 1 of LANDER-SIGNAL-ALL-SITES started a cached `tessel-server`
-test of a few seconds at 38 (`vote-lander-signal-all-sites/VOTE-1.md`); voters are now told to read
-`sysctl -n vm.loadavg` right before each cargo call. In flight: HOST-EXPIRY-CLAIMS-CHECK (lane A,
-claim 242, `2c14be7` on `fba2ee5`; votes 2 and 3 "Yes", vote 1 waiting; it rebases onto `bc92504`
-before its submit) and LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC from `bc92504`, built
-as `e928f71`, `dcb5dcb`; its vote runs while the lane adds tests for two sites and mutants of its
-`tessel-server` edits). Notes for both lanes are in `~/tessel-orch-notes/2026-11-29/`. Claim 243
-(the orchestrator's, `docs/ROADMAP.md` and `docs/dogfood.md`) covers this record and is released
-after its merge.
+after the upgrade. Four runs broke the 22 load cap: a voter of HOST-EXPIRY-CLAIMS-CHECK ran about 10
+s of cargo at a 1-minute load of 47 (`vote-host-expiry-claims-check/VOTE-2.md`), and lane B's server
+gate step of LANDER-SIGNAL-ALL-SITES started at 35. The load came, by inference from `ps`, from
+processes that are not ours (a VM and `mediaanalysisd`; the orchestrator read 88 at 04:05 UTC, with
+no tessel cargo running); the lane gate scripts now wait for the load to fall under 22 before taking
+the cargo lock. A third: voter 1 of LANDER-SIGNAL-ALL-SITES started a cached `tessel-server` test of
+a few seconds at 38 (`vote-lander-signal-all-sites/VOTE-1.md`); voters are now told to read `sysctl
+-n vm.loadavg` right before each cargo call. A fourth, reported by the voter itself: voter 1 of
+HOST-EXPIRY-CLAIMS-CHECK read 21.56 (the 5-minute load 37.8), took the cargo lock in a separate
+command, and inside it ran seven cached test runs of about a second each without reading the load
+again (`vote-host-expiry-claims-check/VOTE-1.md` and its message); its runner now checks before each
+run. In flight: HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, `2c14be7` on `fba2ee5`; votes 2 and 3
+"Yes", vote 1 waiting; it rebases onto `bc92504` before its submit) and LANDER-SIGNAL-ALL-SITES
+(lane B, dispatched 03:58 UTC from `bc92504`, built as `e928f71`, `dcb5dcb`; its vote runs while the
+lane adds tests for two sites and mutants of its `tessel-server` edits). Notes for both lanes are in
+`~/tessel-orch-notes/2026-11-29/`. Claim 243 (the orchestrator's, `docs/ROADMAP.md` and
+`docs/dogfood.md`) covers this record and is released after its merge.
 **Earlier (28 November 12:10 UTC, a checkpoint):** Main and the coordinator's head at `a6976df`;
 CI and the Adapter suite passed on `02006e2` and `87279e0`; on `a6976df` the Adapter suite and Own
 users passed, and CI was still running at 12:10 UTC. `02006e2`'s changed-lines job checks only that
