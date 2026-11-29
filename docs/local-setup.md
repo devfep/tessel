@@ -1,17 +1,18 @@
 # Local setup
 
-One developer, one `tessel-server` binary, a SQLite file per repository, your own git remote.
-A repository that names a `remote` and a `fork` is landed by the server: it rebases a submitted
-commit onto main, runs the trunk's `tessel.toml` test command on the result, pushes main only if
-main has not moved, and reads main back before it tells the agent the commit merged. The keys are
-in [Landing](configuration.md#landing). A repository without a `remote` has no lander: the inbox
-shows `submit_rejected` ("this server has no lander configured; nothing can land until one is")
-and the claim is active again. A submission that touches a `sensitive` path waits for a reviewer
-first. The runner is not sandboxed until M5: a trunk's test command runs as you and can write
-to a path `remote`, so land only a repository whose tests you trust. Build with `cargo build -p
-tessel-server -p tessel-cli` and put `target/debug` on your `PATH`. Run the blocks below in order
-from one empty directory; `<server dir>` and `<remote>` are absolute paths outside any checkout.
-CI runs this page as written (`tessel-server/ci/quickstart.sh`).
+One developer, one `tessel-server` binary, a SQLite file per repository, your own git remote. A
+repository that names a `remote` and a `fork` is landed by the server: it rebases a submitted commit
+onto main, runs the trunk's `tessel.toml` test command on the result, pushes main only if main has
+not moved, and reads main back before it tells the agent the commit merged. The keys are in
+[Landing](configuration.md#landing). A repository without a `remote` has no lander: the inbox shows
+`submit_rejected` ("this server has no lander configured; nothing can land until one is") and the
+claim is active again. A submission that touches a `sensitive` path waits for a reviewer first. The
+runner is not sandboxed until M5: a trunk's test command runs as you and can write to a path
+`remote`, so land only a repository whose tests you trust. Build with `cargo build -p tessel-server
+-p tessel-cli` and put `target/debug` on your `PATH`; the lander needs git 2.34 or newer first on
+the server's `PATH`. Run the blocks below in order from one empty directory; `<server dir>` and
+`<remote>` are absolute paths outside any checkout. CI runs this page as written
+(`tessel-server/ci/quickstart.sh`).
 
 ## The remote and the server
 
