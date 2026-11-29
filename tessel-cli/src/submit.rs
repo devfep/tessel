@@ -320,20 +320,38 @@ fn git(root: &Path, args: &[&str]) -> anyhow::Result<Vec<u8>> {
     Ok(output.stdout)
 }
 
-/// The git note for a submitted commit, in the four-line shape `CLAUDE.md` asks for. The texts
-/// are the agent's own and go in verbatim; several entries on one line are joined with `; `.
+/// The most characters of one assumption, rejected approach or evidence entry kept in a note.
+const NOTE_ENTRY_MAX_CHARS: usize = 500;
+
+/// `text` on one line for a note: control and invisible characters shown as escapes, and cut to
+/// [`NOTE_ENTRY_MAX_CHARS`] with the cut marked, so an entry never reads as more or less than it
+/// was and a newline in it cannot start a line of the note.
+fn note_entry(text: &str) -> String {
+    let kept = crate::render::escape(&text.chars().take(NOTE_ENTRY_MAX_CHARS).collect::<String>());
+    if text.chars().count() > NOTE_ENTRY_MAX_CHARS {
+        format!("{kept}...[cut]")
+    } else {
+        kept
+    }
+}
+
+/// The git note for a submitted commit, in the four-line shape `CLAUDE.md` asks for. The intent and
+/// every entry of the other three fields are the agent's own text, shown as data on one line each
+/// (see [`note_entry`]); several entries on one line are joined with `; `.
 pub fn note_text(intent: &str, assumptions: &[String], record: &DecisionRecord) -> String {
     let intent = crate::render::one_line(intent);
+    let assumptions: Vec<String> = assumptions.iter().map(|a| note_entry(a)).collect();
     let rejected: Vec<String> = record
         .rejected
         .iter()
-        .map(|r| format!("{}::{}", r.approach, r.reason))
+        .map(|r| format!("{}::{}", note_entry(&r.approach), note_entry(&r.reason)))
         .collect();
+    let evidence: Vec<String> = record.evidence.iter().map(|e| note_entry(e)).collect();
     format!(
         "intent: {intent}\nassumes: {}\nrejected: {}\nevidence: {}",
-        joined_or_none(assumptions),
+        joined_or_none(&assumptions),
         joined_or_none(&rejected),
-        joined_or_none(&record.evidence)
+        joined_or_none(&evidence)
     )
 }
 
