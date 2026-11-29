@@ -13,6 +13,7 @@
 pub mod check;
 pub mod clock;
 pub mod driver;
+pub mod kept;
 pub mod lander;
 pub mod merge_check;
 pub mod rng;
@@ -114,6 +115,8 @@ pub struct Run {
     pub trials: usize,
     /// The failpoints that struck.
     pub failpoints: Vec<driver::Failpoint>,
+    /// How often the run reached the sites of a doubt that keeps earlier heads.
+    pub kept: kept::KeptSites,
 }
 
 fn host_config() -> HostConfig {
@@ -132,6 +135,7 @@ pub fn run_seed(seed: u64, variant: Variant, enabled: &[Checker]) -> Run {
     let mut sim = Sim::new(host_config(), variant);
     sim.inject_merge_faults(seed);
     let mut traffic = traffic::Traffic::new(seed);
+    let mut kept = kept::KeptObserver::default();
     let mut violations = Vec::new();
     let mut steps = 0;
     for _ in 0..STEPS {
@@ -143,6 +147,7 @@ pub fn run_seed(seed: u64, variant: Variant, enabled: &[Checker]) -> Run {
             });
         }
         violations.extend(check::run(&sim, enabled));
+        kept.observe(&sim);
         if !violations.is_empty() {
             break;
         }
@@ -163,6 +168,7 @@ pub fn run_seed(seed: u64, variant: Variant, enabled: &[Checker]) -> Run {
             .filter(|dispatch| is_trial(&dispatch.request))
             .count(),
         failpoints: sim.struck().to_vec(),
+        kept: kept.sites(),
     }
 }
 

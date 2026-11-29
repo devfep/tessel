@@ -1871,3 +1871,33 @@ fn the_doubt_variant_is_caught_on_seeds_where_a_prepare_waited_in_doubt() {
         );
     }
 }
+
+/// The seeds the kept-head sweep runs, whatever `TESSEL_SIM_SEEDS` says: enough for the sites that
+/// need several changes of git in one doubt.
+const KEPT_SWEEP_SEEDS: u64 = 300;
+
+#[test]
+fn the_sweep_reaches_every_site_of_a_doubt_that_keeps_earlier_heads() {
+    let mut total = sim::kept::KeptSites::default();
+    let mut with_git_change = 0;
+    for seed in 0..KEPT_SWEEP_SEEDS {
+        let run = sim::run_seed(seed, Variant::Correct, &[]);
+        with_git_change += u64::from(run.faults.contains_key("git_changed"));
+        total.add(&run.kept);
+    }
+    println!("{KEPT_SWEEP_SEEDS} seeds, {with_git_change} with a git change: {total:?}");
+    assert!(total.pair_kept > 0, "no pair was kept: {total:?}");
+    assert!(
+        total.pair_dropped > 0,
+        "no kept pair was dropped: {total:?}"
+    );
+    assert!(
+        total.kept_head_sent_to_land > 0,
+        "no kept head was sent to Land: {total:?}"
+    );
+    assert!(total.kept_head_landed > 0, "no kept head landed: {total:?}");
+    assert!(
+        total.prepare_at_cap > 0,
+        "no Prepare was asked at the cap of kept heads: {total:?}"
+    );
+}
