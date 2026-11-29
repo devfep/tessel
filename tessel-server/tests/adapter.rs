@@ -715,7 +715,7 @@ async fn with_no_lander_a_submission_is_refused_and_never_reported_landed() -> T
     let text = String::from_utf8(log.0.lock().unwrap_or_else(PoisonError::into_inner).clone())?;
     let ours: Vec<&str> = text
         .lines()
-        .filter(|line| line.contains("no-lander-log") && line.contains("(NoLander) refused"))
+        .filter(|line| line.contains("no-lander-log") && line.contains("the merge was refused (NoLander)"))
         .collect();
     assert!(
         ours.iter()
