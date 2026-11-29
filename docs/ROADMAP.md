@@ -2494,8 +2494,9 @@ Lane B:
   `--not-landed` help's "(git changed)" should also name a change of the lander's build. Done also:
   the doubt line gives the condition the runbook gives.
 - [x] **RESOLVE-DOCS-KEPT-HEADS** (`13bb507`..`c03cc78`, landed by the server 29 November, held and
-  approved on the vote; merge-path vote 2-1 "No (must-fix)" on `6b7e94a` (rule 6: `--not-landed` was
-  called safe whatever main is, false once kept heads exist), fix pass 2, re-check 3-0 "Yes";
+  approved on the vote; merge-path vote on `6b7e94a` one "No (must-fix)" and two "Yes" (rule 6:
+  `--not-landed` was called safe whatever main is, false once kept heads exist), fix pass 2,
+  re-check 3-0 "Yes with should-fixes" (each in #155 or KEPT-HEADS-CAP-WARN);
   `~/tessel-orch-notes/2026-11-29/vote-resolve-docs-kept-heads/`; as built: the `admin resolve` help
   and doc comments say `--landed` takes a kept head, `--not-landed` keeps the doubt while heads
   remain and is safe only when the head is not on main or nothing changed, and the cap comment says
@@ -2574,12 +2575,15 @@ Lane B:
   (`tessel-server/src/landing/answer.rs` ~91, ~135) turn the lander's `MainMoved` into
   `CallAnswer::Unknown`, and `merge_outcome_of` (`src/host/calls.rs` ~138-205) maps no answer to
   `MergeOutcome::MainMoved`, so the core's `MainMoved` paths, including LAND-MOVED-DOUBTED-HEAD's
-  Land-stage site, are unreachable through `tessel-server`: a main that moved under a call takes
-  `Unknown`, a doubt and a reconcile, which is the safe route. Decide whether the sites stay as
-  defensive code for an adapter that reports `MainMoved` (say so where they are documented and in
-  the rows that call them live) or `MainMoved` is carried through `CallAnswer` (an additive field or
-  variant, rule 1). Done: the decision, and the docs or the change with a test through
-  `tessel-server`.
+  Land-stage site, are unreachable through `tessel-server`: a main that moved under a `Land` takes
+  `Unknown`, a doubt and a reconcile, the safe route; under a `Prepare` the `Unknown` is taken as
+  `Verdict::Infrastructure` (`src/coordinator/merging.rs` ~509-517), which counts toward
+  `MAX_INFRA_RETRIES` and rejects with the generic infrastructure text, not as contention under
+  `MAX_MAIN_MOVED`: nothing lands wrongly, but a busy main can reject work as an infrastructure
+  failure. Decide whether the sites stay as defensive code for an adapter that reports `MainMoved`
+  (say so where they are documented and in the rows that call them live) or `MainMoved` is carried
+  through `CallAnswer` (an additive field or variant, rule 1). Done: the decision, and the docs or
+  the change with a test through `tessel-server`.
 - [x] **NOTE-FIELDS-ONE-LINE** (`35790d5`..`982f0ab`, landed by the server 29 November; Opus
   REVIEW-1 "Yes"; `~/tessel-orch-notes/2026-11-29/lane-b/note-fields-one-line/`; as built: each
   `--assume`, `--rejected` and `--evidence` entry is cut to 500 characters, marked `...[cut]` when
