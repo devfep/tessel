@@ -36,6 +36,15 @@ struct StartArgs {
     task: Option<String>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "schemars")]
+struct IntentArgs {
+    /// One line on what the next piece of work is for; other agents see it when they are denied.
+    summary: String,
+    /// Task reference, for example an issue id. Left out, the reference is cleared.
+    task: Option<String>,
+}
+
 #[derive(Clone, Copy, Default, Deserialize, JsonSchema)]
 #[schemars(crate = "schemars")]
 #[serde(rename_all = "kebab-case")]
@@ -180,6 +189,15 @@ impl Tessel {
     )]
     async fn tessel_start(&self, Parameters(args): Parameters<StartArgs>) -> CallToolResult {
         answer(commands::start(&self.root, args.summary, args.task).await)
+    }
+
+    #[tool(
+        description = "Give the running daemon a new intent for the next task. Refused while a \
+                          claim is open or a claim request waits: submit or release it first. \
+                          Held claims keep the intent they were made with."
+    )]
+    async fn tessel_intent(&self, Parameters(args): Parameters<IntentArgs>) -> CallToolResult {
+        answer(commands::intent(&self.root, args.summary, args.task).await)
     }
 
     #[tool(
