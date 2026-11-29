@@ -380,10 +380,12 @@ mod resolve_tests {
     }
 
     const SECOND: &str = "1111111111111111111111111111111111111111";
+    const THIRD: &str = "2222222222222222222222222222222222222222";
 
-    /// `store_with_a_land_in_doubt`, then the same doubt gets a second `Land` of another head
-    /// (`SECOND`) that is in doubt too: `HEAD` is the kept head, `SECOND` the doubted one.
-    fn store_with_two_heads_in_doubt(config: &Config, id: &RepoId) -> u64 {
+    /// `store_with_a_land_in_doubt`, then the same doubt gets a later `Land` of each head in
+    /// `later` that is in doubt too: `HEAD` and all but the last of `later` are kept heads, the
+    /// last one is the doubted one.
+    fn store_with_heads_in_doubt(config: &Config, id: &RepoId, later: &[&str]) -> u64 {
         use tessel_coordinator::coordinator::Reconciliation;
         let claim = store_with_a_land_in_doubt(config, id);
         let dir = StoreDir::open(&config.store_dir).unwrap();
@@ -391,29 +393,48 @@ mod resolve_tests {
         let stored = store.load().unwrap().unwrap();
         let mut core =
             shell::load_core(Some(&stored), Some("t"), None, Vec::new(), Vec::new()).unwrap();
-        let at = 10_000_000;
-        let reconcile = core.begin_merge(at).expect("the Reconcile is due");
-        let at_base = Reconciliation::NotLanded {
-            main: Some(CommitId(OLD.to_string())),
-        };
-        core.reconcile_outcome(reconcile.id, &at_base, at);
-        let land = core.begin_merge(at).expect("the Land goes out again");
-        let missing = MergeOutcome::CandidateMissing {};
-        core.merge_outcome(land.id, &missing, at + 1);
-        let prepare = core.begin_merge(at * 2).expect("a Prepare");
-        let other = MergeOutcome::Prepared {
-            base: CommitId(OLD.to_string()),
-            head: CommitId(SECOND.to_string()),
-        };
-        core.merge_outcome(prepare.id, &other, at * 2);
-        let test = core.begin_merge(at * 2).expect("a Test");
-        core.merge_outcome(test.id, &MergeOutcome::Tested {}, at * 2);
-        let land = core.begin_merge(at * 2).expect("a Land");
-        let effects = core.merge_outcome(land.id, &MergeOutcome::ServiceUnavailable, at * 2);
+        let mut effects = Vec::new();
+        for (round, head) in later.iter().enumerate() {
+            let at = 10_000_000 * (round as u64 + 1);
+            let reconcile = core.begin_merge(at).expect("the Reconcile is due");
+            let at_base = Reconciliation::NotLanded {
+                main: Some(CommitId(OLD.to_string())),
+            };
+            core.reconcile_outcome(reconcile.id, &at_base, at);
+            let land = core.begin_merge(at).expect("the Land goes out again");
+            let missing = MergeOutcome::CandidateMissing {};
+            core.merge_outcome(land.id, &missing, at + 1);
+            let later_at = at + 1_000_000;
+            let prepare = core.begin_merge(later_at).expect("a Prepare");
+            let other = MergeOutcome::Prepared {
+                base: CommitId(OLD.to_string()),
+                head: CommitId((*head).to_string()),
+            };
+            core.merge_outcome(prepare.id, &other, later_at);
+            let test = core.begin_merge(later_at).expect("a Test");
+            core.merge_outcome(test.id, &MergeOutcome::Tested {}, later_at);
+            let land = core.begin_merge(later_at).expect("a Land");
+            let unknown = MergeOutcome::ServiceUnavailable;
+            effects.extend(core.merge_outcome(land.id, &unknown, later_at));
+        }
         let (events, _) = shell::split_effects(effects);
         let entries = shell::persist_entries(&core, &events).unwrap();
         store.commit(&entries).unwrap();
         claim
+    }
+
+    fn store_with_two_heads_in_doubt(config: &Config, id: &RepoId) -> u64 {
+        store_with_heads_in_doubt(config, id, &[SECOND])
+    }
+
+    #[test]
+    fn not_landed_counts_the_doubted_head_and_every_kept_one_still_to_ask() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = write_config(dir.path(), &[("acme", "demo")]);
+        let id = RepoId::new("acme", "demo").unwrap();
+        let claim = store_with_heads_in_doubt(&config, &id, &[SECOND, THIRD]);
+        let done = resolve(&config, (None, None), (claim, &Answer::NotLanded), 5_000).unwrap();
+        assert_eq!(done.heads_left, 2, "the promoted head and one kept head");
     }
 
     #[test]

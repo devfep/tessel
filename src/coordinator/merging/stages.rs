@@ -2737,3 +2737,54 @@ fn the_operator_can_name_a_kept_head_as_the_one_on_main() {
     );
     assert_eq!(c.kept_lands(claim), vec![], "the doubt is over");
 }
+
+/// The merge asks about the kept head `HEAD` while `MOVED` is the doubted one: the stage is set
+/// by hand, as a restart or an operator's pick leaves it.
+fn at_the_kept_head() -> (Coordinator, ClaimId, MergeDispatch) {
+    let (mut c, claim, reconcile) = two_doubted_heads();
+    let flight = c
+        .state
+        .merge_in_flight
+        .as_mut()
+        .expect("a Reconcile is out");
+    flight.stage = MergeStage::Reconcile {
+        base: commit(OLD),
+        head: commit(HEAD),
+    };
+    (c, claim, reconcile)
+}
+
+#[test]
+fn a_kept_head_not_on_main_with_main_at_the_base_sends_the_current_land_not_its_own() {
+    let (mut c, _, reconcile) = at_the_kept_head();
+    c.reconcile_outcome(reconcile.id, &at_main(OLD), NOW + 30_000);
+    let again = c.begin_merge(NOW + 30_000).expect("a Land goes out again");
+    assert_eq!(stage_pair(&again), (commit(OLD), commit(MOVED)));
+}
+
+#[test]
+fn a_kept_head_found_not_on_main_is_dropped_and_the_doubted_one_is_asked_next() {
+    let (mut c, claim, reconcile) = at_the_kept_head();
+    let effects = c.reconcile_outcome(reconcile.id, &at_main(MOVED), NOW + 30_000);
+    assert_eq!(
+        doubt_notices(&effects),
+        vec![],
+        "the doubted head is still to ask"
+    );
+    assert_eq!(kept(&c, claim), vec![], "the kept head is dropped");
+    assert_eq!(
+        work(&c, claim).doubted_land,
+        Some((commit(OLD), commit(MOVED)))
+    );
+    let next = due_reconcile(&mut c, claim);
+    assert_eq!(stage_pair(&next), (commit(OLD), commit(MOVED)));
+}
+
+#[test]
+fn ending_a_doubt_forgets_every_kept_head() {
+    let (mut c, claim, _) = two_doubted_heads();
+    let held = c.state.claims.get(&claim.0).cloned().expect("the claim");
+    let (held, _) = c.end_doubt(claim, held, true);
+    let work = held.work.expect("the work");
+    assert_eq!((work.doubted_land, work.earlier_lands), (None, vec![]));
+}
