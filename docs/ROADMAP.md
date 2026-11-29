@@ -7,13 +7,13 @@ are in git history (`78bcb9a` and earlier).
 
 ## STATE (rewritten at every dispatch, verdict, merge and close)
 
-**As of:** 2026-11-29 04:20 UTC. Main and the coordinator's head at `bc92504`. A new orchestrator
+**As of:** 2026-11-29 05:25 UTC. Main and the coordinator's head at `2669bdd`. A new orchestrator
 session resumed at 02:10 UTC from the 12:10 record below; it found main's CI, the Adapter suite and
 Own users green, the server up and no lane agent alive. It missed that the scheduled Nightly
 (46140838215, on `02006e2`, 28 November 11:38 UTC) failed: its full-mutants job found two missed
 mutants beyond the baseline, both in `src/sim/driver/merge_path.rs` (`Sim::next_due_ms -> None` at
-203, `>` to `>=` in `Sim::deliver_due` at 224); NIGHTLY-MISSED-1128 is lane A's next task. Two
-landings through the server since, both held for sensitive paths and approved by the orchestrator.
+203, `>` to `>=` in `Sim::deliver_due` at 224); NIGHTLY-MISSED-1128 is lane A's next task. Three
+landings through the server since, all held for sensitive paths and approved by the orchestrator.
 HOST-FAILED-SEND-EXPIRY-PINS at 02:43 UTC as `377d057`..`fba2ee5` (claim 241, lane A; `336ccba`,
 `5ee718f` rebased onto `d0865f1` unchanged; the daemon copied both notes): the failed-send expiry
 test now also checks that a2's Close comes before the expiry commit's release sends and that the
@@ -58,8 +58,10 @@ again (`vote-host-expiry-claims-check/VOTE-1.md` and its message); its runner no
 run. A fifth: lane B ran the clippy, lander and merge-library steps of LANDER-SIGNAL-ALL-SITES' fix
 pass by hand, outside its gate script's wait, at 51
 (`lane-b/lander-signal-all-sites/REPORT-FIX-1.md`); lanes now run only the gate script, and the
-orchestrator read 91 at 04:17 UTC. In flight: HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, `2c14be7`
-on `fba2ee5`; vote 3-0 "Yes"; it rebases onto `bc92504` before its submit) and
+orchestrator read 91 at 04:17 UTC. HOST-EXPIRY-CLAIMS-CHECK landed at 05:17 UTC as `2669bdd` (claim
+242, lane A, a fast-forward of `2c14be7` rebased onto `bc92504`, note kept), on a merge-path vote,
+3-0 "Yes" (`vote-host-expiry-claims-check/`); its first submit is described in the in-flight list
+below. In flight: NIGHTLY-MISSED-1128 (lane A, dispatched 05:25 UTC from `2669bdd`) and
 LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC from `bc92504`, built as `e928f71`, `dcb5dcb`;
 its vote runs while the lane adds tests for two sites and mutants of its `tessel-server` edits).
 Notes for both lanes are in `~/tessel-orch-notes/2026-11-29/`. Claim 243 (the orchestrator's,
@@ -648,16 +650,20 @@ by 25 October; the coordinator denied lane A `src/merge.rs` and `docs/configurat
 lane B `src/coordinator/verifying.rs` (three times), each while the other lane held it, and the
 denied lane claimed the file after the holder landed or left it to a follow-up. In flight (votes and
 briefs in `~/tessel-orch-notes/2026-11-29/`):
-- HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242; merge-path vote 3-0 "Yes" on `2c14be7`, rebased onto
-  `bc92504` as `2669bdd`, range-diff equal; `lane-a/host-expiry-claims-check/`). Its first submit,
-  at 04:23 UTC, was approved and then refused at once ("the submitted commit is not on any branch of
-  your fork"): the orchestrator had not pushed the rebased commit to lane A's fork. A refusal
-  reaches only the lane's inbox, and the orchestrator's landing script watched only `server.log`, so
-  it held the cargo lock until 05:03 UTC and stalled a voter. The orchestrator stopped the script,
-  pushed `2669bdd` to the fork and resubmitted at 05:10 UTC; the landing template now also stops
-  when the claim loses its `[submitted]` mark, and every submit pushes its exact commit to the fork
-  first. The lane's daemon still read the old coordinator head after the rebase; a claim in a new
-  mode on the same file (`edit-signature`) gave the fresh grant that moved it to `bc92504`.
+- HOST-EXPIRY-CLAIMS-CHECK LANDED at 05:17 UTC as `2669bdd` (a fast-forward, note kept; lane A,
+  claim 242; merge-path vote 3-0 "Yes" on `2c14be7`, rebased onto `bc92504` as `2669bdd`, range-diff
+  equal; `lane-a/host-expiry-claims-check/`). Its first submit, at 04:23 UTC, was approved and then
+  refused at once ("the submitted commit is not on any branch of your fork"): the orchestrator had
+  not pushed the rebased commit to lane A's fork. A refusal reaches only the lane's inbox, and the
+  orchestrator's landing script watched only `server.log`, so it held the cargo lock until 05:03 UTC
+  and stalled a voter. The orchestrator stopped the script, pushed `2669bdd` to the fork and
+  resubmitted at 05:10 UTC; the landing template now also stops when the claim loses its
+  `[submitted]` mark, and every submit pushes its exact commit to the fork first. The lane's daemon
+  still read the old coordinator head after the rebase; a claim in a new mode on the same file
+  (`edit-signature`) gave the fresh grant that moved it to `bc92504`.
+- NIGHTLY-MISSED-1128 (lane A, dispatched 05:25 UTC from `2669bdd`, branch task-nightly-missed-1128;
+  an Opus review follows, or a vote if it touches the mutants baseline in `.cargo/`;
+  `lane-a/nightly-missed-1128/`).
 - LANDER-SIGNAL-ALL-SITES (lane B, claim 244, branch task-lander-signal-all-sites from `bc92504`,
   `e928f71`, `dcb5dcb`; merge-path vote on `dcb5dcb`: votes 1 "Yes" and 3 "Yes with should-fixes",
   vote 2 running; fix pass 1 `f1cb581` adds per-site tests for git_read.rs and staged.rs (each fails
@@ -743,13 +749,13 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** HOST-EXPIRY-CLAIMS-CHECK's submit after its vote (lane A), then NIGHTLY-MISSED-1128 (lane
-A, `src/sim`, an Opus review; main's Nightly is red); LANDER-SIGNAL-ALL-SITES' fix pass and vote
-(lane B); REPLAY-COMMIT-BEFORE-PAGE-DOC and TESTKIT-CLOSED-SENDS (`src/host`, merge path: votes);
-LANE-GATE-MUTANTS; GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE; TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's
-code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once
-claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres
-trusts local connections on a world-writable socket; he closes it before the accounts move.
+**Next:** NIGHTLY-MISSED-1128 (running) (lane A, `src/sim`, an Opus review; main's Nightly is red);
+LANDER-SIGNAL-ALL-SITES' fix pass and vote (lane B); REPLAY-COMMIT-BEFORE-PAGE-DOC and
+TESTKIT-CLOSED-SENDS (`src/host`, merge path: votes); LANE-GATE-MUTANTS; GIT-VERSION-IN-DOUBT;
+DAEMON-INTENT-UPDATE; TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md
+steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH
+(it flips R20, an M5 done check). Felix's Homebrew postgres trusts local connections on a
+world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2299,15 +2305,18 @@ Lane B:
   failed-send expiry test in `src/host/tests.rs`, the overflow test's twin, kills none of the eleven
   hand mutants the voters applied, before or after the change. Make it pin what it is named for, or
   fold it into the overflow test. Done: a mutant of the failed-send path fails it.
-- [ ] **HOST-EXPIRY-CLAIMS-CHECK** — S, lane A (`src/host/tests.rs`; merge path: a vote); from
-  HOST-FAILED-SEND-EXPIRY-PINS' post-landing vote (VOTE-1, VOTE-3). The overflow expiry test has the
-  gap its twin had: it survives a release that grants the closed waiter while `release` drops sends
-  to a closed socket. One helper (no grant to a2, nothing queued, the stored claims empty) for both
-  expiry tests, and the failed-send test's order check pinned from both sides (`ReadEvents` <
-  `Commit` < Close < `LeaseExpired`). Done: VOTE-1's M1+R and M5+R fail the overflow test. The
-  testkit records sends to a closed socket (`src/host/testkit.rs` ~229), which a real adapter drops,
-  so a check that counts `Granted` frames (`grants_to`) misses a host that grants the dead waiter
-  but sends nothing; the stored-claims check closes that gap in these two tests.
+- [x] **HOST-EXPIRY-CLAIMS-CHECK** (`2669bdd`, landed by the server 29 November, a fast-forward:
+  `2c14be7` rebased onto `bc92504` unchanged; merge-path vote 3-0 "Yes";
+  `~/tessel-orch-notes/2026-11-29/vote-host-expiry-claims-check/`) — S, lane A (`src/host/tests.rs`;
+  merge path: a vote); from HOST-FAILED-SEND-EXPIRY-PINS' post-landing vote (VOTE-1, VOTE-3). The
+  overflow expiry test has the gap its twin had: it survives a release that grants the closed waiter
+  while `release` drops sends to a closed socket. One helper (no grant to a2, nothing queued, the
+  stored claims empty) for both expiry tests, and the failed-send test's order check pinned from
+  both sides (`ReadEvents` < `Commit` < Close < `LeaseExpired`). Done: VOTE-1's M1+R and M5+R fail
+  the overflow test. The testkit records sends to a closed socket (`src/host/testkit.rs` ~229),
+  which a real adapter drops, so a check that counts `Granted` frames (`grants_to`) misses a host
+  that grants the dead waiter but sends nothing; the stored-claims check closes that gap in these
+  two tests.
 - [ ] **TESTKIT-CLOSED-SENDS** — S, `src/host` (merge path: a vote); from the same vote (VOTE-3)
   and the STATE reader. Other host tests count `Granted` frames to a closed waiter and never read
   the stored claims, so they miss a host that grants the dead waiter but sends nothing:
