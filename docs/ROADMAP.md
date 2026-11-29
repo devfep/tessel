@@ -768,9 +768,11 @@ briefs in `~/tessel-orch-notes/2026-11-29/`):
   another base always does; a `NotLanded` with main elsewhere now counts one move toward
   `MAX_MAIN_MOVED`; no wire or stored change; gate 7/7, coordinator lib 1011; a merge-path vote
   runs; `lane-a/land-moved-doubted-head/`, `vote-land-moved-doubted-head/`).
-- GIT-VERSION-IN-DOUBT, the build (lane B, branch task-git-version-floor from `b2e0af6`; the floor
-  to 2.34, `check_version` at each `Prepare`, INFO at start and WARN on a change; a vote follows;
-  `lane-b/git-version-in-doubt/`).
+- GIT-VERSION-IN-DOUBT, the build (lane B, claim 253, `e8d7922`..`965e37d` on `b2e0af6`; its vote's
+  VOTE-1 is "No (must-fix)": the change report had no caller though `Landing::prepare` calls the
+  lander's `prepare`, so fix pass 1 wires the WARN there; branch task-git-version-floor from
+  `b2e0af6`; the floor to 2.34, `check_version` at each `Prepare`, INFO at start and WARN on a
+  change; a vote follows; `lane-b/git-version-in-doubt/`).
 - LAND-DOUBTED-HEADS-KEPT: design passed review; lane A builds it after LAND-MOVED-DOUBTED-HEAD
   lands (`design-land-doubted-heads-kept/BUILD-BRIEF.md`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
@@ -2443,8 +2445,12 @@ Lane B:
   strategy became `ort` there), and logs a changed version (WARN) to `server.log`; tests with a fake
   git that prints 2.40 then 2.45 (one log line) and 2.30 (refused). The row as filed asked the doubt
   to record the version; the design showed a lander-side report is enough, since a new head on the
-  leased base is tested again. The adapter half waits for the staged landing (`tessel-server` has no
-  caller of the lander's `merge::prepare` yet).
+  leased base is tested again. Corrected 09:49 UTC 29 November: `tessel-server` does call the
+  lander's `prepare` on every `Prepare` (`tessel-server/src/landing/mod.rs` ~36 imports it as
+  `merge_prepare`, called at ~418; a search for `merge::prepare` missed the alias), so the WARN is
+  wired in this row's build and no half waits; the design, its review, the lane's report, the 08:13
+  and 09:08 records and their reader, who passed it unchecked, all said otherwise
+  (GIT-VERSION-IN-DOUBT VOTE-1, `~/tessel-orch-notes/2026-11-29/vote-git-version-in-doubt/`).
 - [ ] **NOTE-FIELDS-ONE-LINE** — S, CLI; from the 29 November STATE read. `tessel submit` writes
   `--assume`, `--rejected` and `--evidence` into the commit note verbatim
   (`tessel-cli/src/submit.rs` ~327-337, its doc says so), so a newline in any of them adds a forged
