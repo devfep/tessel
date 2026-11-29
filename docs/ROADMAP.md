@@ -879,14 +879,14 @@ commits use his GitHub noreply address.
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); LAND-DOUBTED-HEADS-KEPT (lane A,
-building; a vote) and NOTE-FIELDS-ONE-LINE (lane B, building; a review), then DAEMON-INTENT-MCP and
-SIM-LAND-DOUBTED-OTHER-HEAD; LANE-GATE-MUTANTS' other half (the orchestrator cites
-`BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which
-brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the
-deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of
-SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips
-R20, an M5 done check). Felix's Homebrew postgres trusts local connections on a world-writable
-socket; he closes it before the accounts move.
+building; a vote) and NOTE-FIELDS-ONE-LINE (lane B, building; a review), then ADAPTER-PANIC-LOG-RACE
+(lane B, queued), DAEMON-INTENT-MCP and SIM-LAND-DOUBTED-OTHER-HEAD; LANE-GATE-MUTANTS' other half
+(the orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with
+the dogfood upgrade (which brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the
+doubted-head fixes to the deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the
+dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then
+P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local connections on
+a world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2485,6 +2485,16 @@ Lane B:
   wired in this row's build and no half waits; the design, its review, the lane's report, the 08:13
   and 09:08 records and their reader, who passed it unchecked, all said otherwise
   (GIT-VERSION-IN-DOUBT VOTE-1, `~/tessel-orch-notes/2026-11-29/vote-git-version-in-doubt/`).
+- [ ] **ADAPTER-PANIC-LOG-RACE** — S, `tessel-server` tests (not a sensitive path: an Opus review);
+  found 29 November on PR #151's slow lane (run 46257537007, which passed on rerun).
+  `a_repository_task_that_panics_is_logged_by_name_and_refuses_new_sockets`
+  (`tessel-server/tests/adapter_faults.rs` ~445) asserts the "task panicked" log line right after
+  the 503 refusal, but `supervised` (`tessel-server/src/repo.rs` ~280-295) writes that line only
+  after the panicked task's join handle resolves, while the 503 comes as soon as the task's channel
+  closes, so the assertion can run first. Wait for the line with a bound (no fixed sleep), test
+  only. Lane B takes it after NOTE-FIELDS-ONE-LINE (brief
+  `~/tessel-orch-notes/2026-11-29/lane-b/adapter-panic-log-race/`). Done: with the race made likely
+  by hand, the old test fails some of 20 runs and the new one none.
 - [ ] **SIM-LAND-DOUBTED-OTHER-HEAD** — S, `src/sim`; from LAND-MOVED-DOUBTED-HEAD's VOTE-3. Its
   Land-stage site (a `MainMoved` for a fenced claim whose doubted head differs from the `Land`'s)
   never fired in a 300-seed sweep; only its unit test covers it. Simulator traffic that sends a
