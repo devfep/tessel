@@ -486,3 +486,35 @@ fn a_land_whose_look_for_the_head_is_killed_by_a_signal_names_the_signal() {
         .expect_err("the look fails");
     assert!(error.to_string().contains("killed by signal 9"), "{error}");
 }
+
+#[test]
+fn a_sweep_whose_listing_is_killed_by_a_signal_names_the_signal() {
+    let repos = Repos::new();
+    let head = new_head(&repos);
+    let ports = LocalPorts::new(&repos);
+    let workspace = repos.clone_of_work();
+    let error = sweep_candidates(
+        repos.git(),
+        &KillsOn(&["ls-remote"]),
+        &ports,
+        &workspace,
+        &remote(&repos),
+        &head,
+    )
+    .expect_err("the listing fails");
+    assert!(error.to_string().contains("killed by signal 9"), "{error}");
+}
+
+#[test]
+fn a_land_whose_ancestry_question_is_killed_by_a_signal_names_the_signal() {
+    let repos = Repos::new();
+    let head = new_head(&repos);
+    repos.set_candidate(head.as_str(), &head);
+    let ports = LocalPorts::new(&repos);
+    let error = repos
+        .land_candidate_with(&KillsOn(&["--is-ancestor"]), &ports, &head)
+        .expect_err("the question fails");
+    let text = error.to_string();
+    assert!(text.contains("check ancestry"), "{text}");
+    assert!(text.contains("killed by signal 9"), "{text}");
+}
