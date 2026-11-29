@@ -7,25 +7,60 @@ are in git history (`78bcb9a` and earlier).
 
 ## STATE (rewritten at every dispatch, verdict, merge and close)
 
-**As of:** 2026-11-29 09:08 UTC. Main and the coordinator's head at `b2e0af6`. One landing through
-the server since the 08:13 record: DAEMON-INTENT-UPDATE at 09:05:16 UTC as `0b6a12f`..`b2e0af6`
-(claim 249, lane B; held for signature changes and approved by the orchestrator at 08:55:15 on its
-Opus review; five commits rebased by the lane onto `843fa37` after it had merged main in, so the
-merge commit was dropped, then by the lander onto `dcc12fe`; the daemon copied all five notes). A
-running daemon now takes a new intent with `tessel intent "<text>" [--task <ref>]` over the local
-CLI-daemon socket, with no wire change; it is refused while a claim is open or a claim request is
-waiting, since a later claim would join the open one under the old intent; claims made after it,
-`tessel status` and the submit note carry the new intent; the note now takes the intent through the
-same one-line cleaning as `status`, so a newline in the intent can no longer forge a note line (that
-hole was `tessel start`'s too); `--assume`, `--rejected` and `--evidence` still go into the note
-verbatim (`tessel-cli/src/submit.rs` ~327-337), which is row NOTE-FIELDS-ONE-LINE. Review
-(`~/tessel-orch-notes/2026-11-29/lane-b/daemon-intent-update/`): REVIEW-1 "Yes with changes" on
-`52b4bbc` (the open-claim case and the raw intent in the note), fix pass 1, re-check 1 "Yes" on
-`1105111`; its nit, a claim the server reopens after `submit_rejected` keeps the old intent while a
-resubmit's note would carry a new one, is accepted as rare. `skills/tessel/SKILL.md` now says to use
-`tessel intent`; the deployed daemons are the 26 November build and do not have it until the dogfood
-upgrade. LAND-DOUBTED-HEADS-KEPT's design passed its review
-(`~/tessel-orch-notes/2026-11-29/design-land-doubted-heads-kept/`: DESIGN-1 and DESIGN-2,
+**As of:** 2026-11-29 11:25 UTC. Main and the coordinator's head at `8282d2a`. Two landings through
+the server since the 09:08 record, both held for sensitive paths and approved by the orchestrator on
+their votes, and a correction merged between them. LAND-MOVED-DOUBTED-HEAD at 10:18:10 UTC as
+`91ad3e4`..`6cc1089` (claim 251, lane A; four commits rebased by the lane onto `b2e0af6`, range-diff
+all equal, then by the lander onto `37fd73a`; all four notes copied): at the `Land` stage a
+`MainMoved` for a fenced claim whose doubted head differs from the `Land`'s head, and at the
+`Prepare` stage any `Prepared` on another base, now reconcile the doubted pair before the doubt
+ends; a `NotLanded` with main elsewhere on that route now counts one move toward `MAX_MAIN_MOVED`.
+Its vote (`~/tessel-orch-notes/2026-11-29/vote-land-moved-doubted-head/`): 3 "Yes with should-fixes"
+on `f378c79`, all three finding it inside the CORE-LATE-LAND decision (VOTE-1 ~15, VOTE-2 ~41,
+VOTE-3 ~23); fix pass 1 pinned the move count and the reconcile onto the doubted head; re-check 3-0
+"Yes" on `1be2720`. In a 300-seed sweep the Prepare-stage case fired 24 times, each costing one
+reconcile and a fresh `Prepare` (two extra lander calls), with no loss of throughput; moves counted
+rose 12% (216 to 242), and none reached a `MAX_MAIN_MOVED` rejection; the Land-stage case never
+fired (row SIM-LAND-DOUBTED-OTHER-HEAD). GIT-VERSION-IN-DOUBT at 11:23:19 UTC as
+`7ae2fd8`..`8282d2a` (claim 253, lane B; a fast-forward of eight commits the lane had rebased onto
+`6cc1089`; all eight notes kept): the lander's git floor is 2.34, its version is re-checked at each
+`Prepare` (a git below the floor is an infrastructure failure there), and `tessel-server` logs it at
+start (INFO `the lander's git`) and a change at WARN (`git version changed`, from
+`Landing::prepare`). Its vote (`vote-git-version-in-doubt/`) went 3-0 "No (must-fix)" on `965e37d`:
+`tessel-server` calls the lander's `prepare` (imported as `merge_prepare`), so the change report had
+no caller; correction #150 (merged as `37fd73a`) took the false claim out of the record. Fix pass 1
+wired the WARN; re-check 3-0 "Yes" on `3941a93`; the refusal text (voter 3's should-fix) in
+`8282d2a` was read by the orchestrator. `docs/dogfood.md` and `docs/local-setup.md` now give the git
+requirement, in this record's pull request. The cargo lock's "held with no owner file for Ns"
+warnings (345 s and 465 s, as two voters reported them to the orchestrator) were, by the
+orchestrator's reading of the helper, its own miscount: it counted the waiter's whole wait, so one
+poll that caught a holder dropping the lock read as a long ownerless hold;
+`~/tessel-orch-notes/lib/cargo-lock.sh` now counts only polls in a row with no owner file, and the
+orchestrator found no script in use that takes the lock with a bare `mkdir`. On `6cc1089` CI and the
+Adapter suite passed; CI, the Adapter suite and Own users have since passed on `8282d2a`. In flight:
+LAND-DOUBTED-HEADS-KEPT (lane A, its branch cut at 10:18 UTC from `6cc1089`; a vote follows) and
+NOTE-FIELDS-ONE-LINE (lane B, its branch cut at 11:23 UTC from `8282d2a`; an Opus review follows).
+Claim 256 (the orchestrator's, `docs/ROADMAP.md`, `docs/dogfood.md` and `docs/local-setup.md`)
+covers this record and is released after its merge.
+**Earlier (29 November 09:08 UTC):** Main and the coordinator's head at `b2e0af6`. One landing
+through the server since the 08:13 record: DAEMON-INTENT-UPDATE at 09:05:16 UTC as
+`0b6a12f`..`b2e0af6` (claim 249, lane B; held for signature changes and approved by the orchestrator
+at 08:55:15 on its Opus review; five commits rebased by the lane onto `843fa37` after it had merged
+main in, so the merge commit was dropped, then by the lander onto `dcc12fe`; the daemon copied all
+five notes). A running daemon now takes a new intent with `tessel intent "<text>" [--task <ref>]`
+over the local CLI-daemon socket, with no wire change; it is refused while a claim is open or a
+claim request is waiting, since a later claim would join the open one under the old intent; claims
+made after it, `tessel status` and the submit note carry the new intent; the note now takes the
+intent through the same one-line cleaning as `status`, so a newline in the intent can no longer
+forge a note line (that hole was `tessel start`'s too); `--assume`, `--rejected` and `--evidence`
+still go into the note verbatim (`tessel-cli/src/submit.rs` ~327-337), which is row
+NOTE-FIELDS-ONE-LINE. Review (`~/tessel-orch-notes/2026-11-29/lane-b/daemon-intent-update/`):
+REVIEW-1 "Yes with changes" on `52b4bbc` (the open-claim case and the raw intent in the note), fix
+pass 1, re-check 1 "Yes" on `1105111`; its nit, a claim the server reopens after `submit_rejected`
+keeps the old intent while a resubmit's note would carry a new one, is accepted as rare.
+`skills/tessel/SKILL.md` now says to use `tessel intent`; the deployed daemons are the 26 November
+build and do not have it until the dogfood upgrade. LAND-DOUBTED-HEADS-KEPT's design passed its
+review (`~/tessel-orch-notes/2026-11-29/design-land-doubted-heads-kept/`: DESIGN-1 and DESIGN-2,
 DESIGN-REVIEW-1 "Yes with changes", re-check 1 "Yes"): an optional `earlier_lands` list on the
 submission, capped at 4, reconciled before every end of a doubt; `resolve_doubt(false)` reconciles
 the kept heads instead of ending the doubt and `--landed <head>` accepts a kept head; no wire
@@ -762,19 +797,10 @@ by 25 October; the coordinator denied lane A `src/merge.rs` and `docs/configurat
 lane B `src/coordinator/verifying.rs` (three times), each while the other lane held it, and the
 denied lane claimed the file after the holder landed or left it to a follow-up. In flight (votes and
 briefs in `~/tessel-orch-notes/2026-11-29/`):
-- LAND-MOVED-DOUBTED-HEAD (lane A, claim 251, `b1c7229`, `10c9c22`, `f378c79` on `843fa37`,
-  `src/coordinator/merging.rs` and two files under `src/coordinator/merging/`; the Land stage
-  reconciles the doubted pair first when its head differs from the Land's, the Prepare stage on
-  another base always does; a `NotLanded` with main elsewhere now counts one move toward
-  `MAX_MAIN_MOVED`; no wire or stored change; gate 7/7, coordinator lib 1011; a merge-path vote
-  runs; `lane-a/land-moved-doubted-head/`, `vote-land-moved-doubted-head/`).
-- GIT-VERSION-IN-DOUBT, the build (lane B, claim 253, `e8d7922`..`965e37d` on `b2e0af6`; its vote's
-  VOTE-1 is "No (must-fix)": the change report had no caller though `Landing::prepare` calls the
-  lander's `prepare`, so fix pass 1 wires the WARN there; branch task-git-version-floor from
-  `b2e0af6`; the floor to 2.34, `check_version` at each `Prepare`, INFO at start and WARN on a
-  change; a vote follows; `lane-b/git-version-in-doubt/`).
-- LAND-DOUBTED-HEADS-KEPT: design passed review; lane A builds it after LAND-MOVED-DOUBTED-HEAD
-  lands (`design-land-doubted-heads-kept/BUILD-BRIEF.md`).
+- LAND-DOUBTED-HEADS-KEPT (lane A, branch task-land-doubted-heads-kept from `6cc1089`; its reviewed
+  design and `BUILD-BRIEF.md` in `design-land-doubted-heads-kept/`; merge path, a vote follows).
+- NOTE-FIELDS-ONE-LINE (lane B, branch task-note-fields-one-line from `8282d2a`; tessel-cli; an Opus
+  review follows; `lane-b/note-fields-one-line/`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
   `ServerMsg::MergeDoubt` with no version bump, against invariant 13); Felix put that to a vote,
   three Opus voters all chose to keep it with changes, and the orchestrator merged their
@@ -852,15 +878,15 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); LAND-MOVED-DOUBTED-HEAD's vote
-and submit (lane A), then LAND-DOUBTED-HEADS-KEPT's build (lane A; a vote); GIT-VERSION-IN-DOUBT's
-build (lane B; a vote), then DAEMON-INTENT-MCP (lane B); LANE-GATE-MUTANTS' other half (the
-orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the
-dogfood upgrade (which also brings `tessel intent` and LANDER-WORKFLOW-SCOPE to the deployed build);
-CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and
-RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check).
-Felix's Homebrew postgres trusts local connections on a world-writable socket; he closes it before
-the accounts move.
+**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); LAND-DOUBTED-HEADS-KEPT (lane A,
+building; a vote) and NOTE-FIELDS-ONE-LINE (lane B, building; a review), then DAEMON-INTENT-MCP and
+SIM-LAND-DOUBTED-OTHER-HEAD; LANE-GATE-MUTANTS' other half (the orchestrator cites
+`BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which
+brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the
+deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of
+SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips
+R20, an M5 done check). Felix's Homebrew postgres trusts local connections on a world-writable
+socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2388,7 +2414,11 @@ Lane B:
   `:158` and `:190`; `holds_in` and `main_and_ancestors` drop the status; the `run.rs` signal test
   does not assert `Some(9)`. Show the signal there (`GitOutput` carries it), with a test. Done:
   every merge-path report of a git killed by a signal names the signal.
-- [ ] **LAND-MOVED-DOUBTED-HEAD** — S, merge path (`src/coordinator/merging`: a vote); found 29
+- [x] **LAND-MOVED-DOUBTED-HEAD** (`91ad3e4`..`6cc1089`, landed by the server 29 November;
+  merge-path vote, re-check 3-0 "Yes" on `1be2720`;
+  `~/tessel-orch-notes/2026-11-29/vote-land-moved-doubted-head/`; as built: the Prepare stage
+  reconciles on every other base, not only when the heads differ, since the late copy's case is the
+  base being the doubted head) — S, merge path (`src/coordinator/merging`: a vote); found 29
   November by GIT-VERSION-IN-DOUBT's design review
   (`~/tessel-orch-notes/2026-11-29/lane-a/git-version-in-doubt/DESIGN-REVIEW-1.md`), confirmed from
   the code by lane A's DESIGN-2
@@ -2433,8 +2463,12 @@ Lane B:
   `MAX_MAIN_MOVED` rejects (by VOTE-1's bound probe); a forgotten late head reaches that path, so
   while this row is open it can end in that rejection. Done: a unit test with two doubted heads, the
   earlier one landing late, answers `Landed` and fails without the change.
-- [ ] **GIT-VERSION-IN-DOUBT** — S; from SIM-DOUBT-TEST-ANSWER's review. A rebase is deterministic
-  only for one git binary: the lander runs the `git` on `PATH` with a 2.31 floor
+- [x] **GIT-VERSION-IN-DOUBT** (`7ae2fd8`..`8282d2a`, landed by the server 29 November; merge-path
+  vote 3-0 "No (must-fix)", fix pass 1, re-check 3-0 "Yes" on `3941a93`;
+  `~/tessel-orch-notes/2026-11-29/vote-git-version-in-doubt/`; as built: the floor is 2.34,
+  re-checked at each `Prepare`, INFO at start and WARN on a change from `Landing::prepare`) — S;
+  from SIM-DOUBT-TEST-ANSWER's review. A rebase is deterministic only for one git binary: the lander
+  ran the `git` on `PATH` with a 2.31 floor (2.34 since this row)
   (`tessel-lander/src/git.rs:127-147`), and git's default merge strategy moved from recursive to ort
   in that range, which can change a tree on renames. A git upgrade under an open doubt can then give
   the same fork on the leased base a new head (`src/coordinator/merging.rs:567-578`, a `Test` in
@@ -2451,6 +2485,11 @@ Lane B:
   wired in this row's build and no half waits; the design, its review, the lane's report, the 08:13
   and 09:08 records and their reader, who passed it unchecked, all said otherwise
   (GIT-VERSION-IN-DOUBT VOTE-1, `~/tessel-orch-notes/2026-11-29/vote-git-version-in-doubt/`).
+- [ ] **SIM-LAND-DOUBTED-OTHER-HEAD** — S, `src/sim`; from LAND-MOVED-DOUBTED-HEAD's VOTE-3. Its
+  Land-stage site (a `MainMoved` for a fenced claim whose doubted head differs from the `Land`'s)
+  never fired in a 300-seed sweep; only its unit test covers it. Simulator traffic that sends a
+  `Land` of another head while in doubt and then moves main. Done: a seed sweep reaches the site,
+  and removing its reconcile fails a checker.
 - [ ] **NOTE-FIELDS-ONE-LINE** — S, CLI; from the 29 November STATE read. `tessel submit` writes
   `--assume`, `--rejected` and `--evidence` into the commit note verbatim
   (`tessel-cli/src/submit.rs` ~327-337, its doc says so), so a newline in any of them adds a forged
