@@ -710,7 +710,10 @@ fn a_call_directory_is_closed_again_after_a_cancelled_run() {
 
 #[test]
 fn a_ps_that_a_signal_ended_or_that_exits_oddly_is_reported_with_how_it_ended() {
-    for (flag, said) in [("pskilled", "killed by signal 9"), ("psexit3", "exit code 3")] {
+    for (flag, said) in [
+        ("pskilled", "killed by signal 9"),
+        ("psexit3", "exit code 3"),
+    ] {
         let rig = Rig::new();
         rig.touch(flag);
         let text = SudoRunner::new(rig.settings())

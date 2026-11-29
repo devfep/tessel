@@ -31,6 +31,7 @@
 use std::fs;
 use std::io::{self, Read, Write};
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,6 +39,7 @@ use std::sync::{mpsc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use tessel_lander::run::describe_exit;
 use tessel_runner::{RunRequest, RunResult, RunnerError, MAX_FIRST_FAILURE_BYTES, MAX_TAIL_BYTES};
 
 use super::names::{quote, MAX_LOGGED_CHARS};
@@ -255,7 +257,10 @@ impl SudoRunner {
             return Err(failed(stderr.trim().chars().take(200).collect()));
         }
         if !matches!(output.status.code(), Some(0 | 1)) {
-            return Err(failed(format!("exit {:?}", output.status.code())));
+            return Err(failed(describe_exit(
+                output.status.code(),
+                output.status.signal(),
+            )));
         }
         Ok(String::from_utf8_lossy(&output.stdout)
             .split_whitespace()
