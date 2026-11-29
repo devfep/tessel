@@ -34,26 +34,25 @@ git's `--porcelain` output marks `[remote rejected]`, with main read back at the
 lander's workspace holding every object of the push (`git rev-list --objects --missing=error
 --quiet`, its exit status only), is now `MergeOutcome::PushRefused`, answered as
 `Refusal::Rule{ProtectedRef}`, whose fixed text reads "the git host declined the update to main;
-submit again once, and if it is declined again an operator must look at the server log". A
-workspace missing objects stays `PushFailed`: the remote's receive-pack reports `(unpacker error)`
-both for a local fault and for a remote one, and that reason text, the remote's, is never read. The
-operator's warn line carries base, head, the porcelain line and the push's stderr (GitHub's
-`remote:` lines), bounded and quoted; nothing new reaches an agent. A `Land` sent again in doubt
-(fenced) still waits as before. Linux CI ran before the submit on draft pull request #143: its
-first runs, on `51de8b9`, failed at start-up with no jobs (46219096822, 46219096837, 46219096869;
-GitHub gave no reason), and the first runs on the next head, `70702c7`, passed (27 checks); #143
-was closed unmerged and its branch deleted. On `bc92504` CI (46222350989), the Adapter suite
-(46222351020) and Own users (46222351254) passed. The deployed server still runs the older build,
-so the new rule applies only after the upgrade. Two runs broke the 22 load cap: a voter of
-HOST-EXPIRY-CLAIMS-CHECK ran about 10 s of cargo at a 1-minute load of 47
-(`vote-host-expiry-claims-check/VOTE-2.md`), and lane B's server gate step of
-LANDER-SIGNAL-ALL-SITES started at 35. The load came, by inference from `ps`, from processes that
-are not ours (a VM and `mediaanalysisd`; 88 at 04:05 UTC with no tessel cargo running); the lane
-gate scripts now wait for the load to fall under 22 before taking the cargo lock. In flight:
-HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, `2c14be7` on `fba2ee5`; votes 2 and 3 "Yes", vote 1
-waiting; it rebases onto `bc92504` before its submit) and LANDER-SIGNAL-ALL-SITES (lane B,
-dispatched 03:58 UTC from `bc92504`, built as `e928f71`, `dcb5dcb`; its vote runs while the lane
-adds tests for two sites and mutants of its `tessel-server` edits).
+submit again once, and if it is declined again an operator must look at the server log". A workspace
+missing objects stays `PushFailed`: the remote's receive-pack reports `(unpacker error)` both for a
+local fault and for a remote one, and that reason text, the remote's, is never read. The operator's
+warn line carries base, head, the porcelain line and the push's stderr (GitHub's `remote:` lines),
+bounded and quoted; nothing new reaches an agent. A `Land` sent again in doubt (fenced) still waits
+as before. Linux CI ran before the submit on draft pull request #143: its first runs, on `51de8b9`,
+failed at start-up with no jobs (46219096822, 46219096837, 46219096869; GitHub gave no reason), and
+the first runs on the next head, `70702c7`, passed (27 checks); #143 was closed unmerged and its
+branch deleted. On `bc92504` CI (46222350989), the Adapter suite (46222351020) and Own users
+(46222351254) passed. The deployed server still runs the older build, so the new rule applies only
+after the upgrade. Two runs broke the 22 load cap: a voter of HOST-EXPIRY-CLAIMS-CHECK ran about 10
+s of cargo at a 1-minute load of 47 (`vote-host-expiry-claims-check/VOTE-2.md`), and lane B's server
+gate step of LANDER-SIGNAL-ALL-SITES started at 35. The load came, by inference from `ps`, from
+processes that are not ours (a VM and `mediaanalysisd`; the orchestrator read 88 at 04:05 UTC, with
+no tessel cargo running); the lane gate scripts now wait for the load to fall under 22 before taking
+the cargo lock. In flight: HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, `2c14be7` on `fba2ee5`;
+votes 2 and 3 "Yes", vote 1 waiting; it rebases onto `bc92504` before its submit) and
+LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC from `bc92504`, built as `e928f71`, `dcb5dcb`;
+its vote runs while the lane adds tests for two sites and mutants of its `tessel-server` edits).
 Notes for both lanes are in `~/tessel-orch-notes/2026-11-29/`. Claim 243 (the orchestrator's,
 `docs/ROADMAP.md` and `docs/dogfood.md`) covers this record and is released after its merge.
 **Earlier (28 November 12:10 UTC, a checkpoint):** Main and the coordinator's head at `a6976df`;
@@ -2219,28 +2218,28 @@ Lane B:
   `~/tessel-orch-notes/2026-11-29/vote-lander-workflow-scope/`) — S, lane B (`tessel-lander`,
   `tessel-server/src/landing`, `src/merge.rs`; merge path: a vote); found 28 November (claim 229).
   As built: a decline is `PushRefused` only when the lander's workspace also holds every object of
-  the push (`rev-list --objects --missing=error --quiet`, exit status only), since git prints
-  `[remote rejected] (unpacker error)` for a local fault too; the agent's text says one resubmission
-  is safe, because hosts also decline transiently (a GitHub 500, a GitLab hook outage). Left as is
-  (VOTE-1): a claim whose first `Land` was already in doubt (fenced) still waits, so a host that
-  declines it every time sends it round `Prepare` and `Land` (the doubted pair goes from `Prepare`
-  straight to `Land`, with no test run) with the capped backoff until an operator answers; a present
-  but corrupt object, or a local `pack-objects` failure such as a full disk, still reads as a
-  decline and rejects once. The row as filed: a push to `main` that the git host refuses by rule
-  (GH013 for a `.github/workflows` change, since the token has no Workflows permission) is asked
-  again forever by main's code (`doubt.rs:415-420`, `resend_land`); the deployed build rejected it
-  after 4 full re-tests. Design
-  (`~/tessel-orch-notes/2026-11-28/lane-b/lander-workflow-scope/DESIGN-2.md`, DESIGN-REVIEW-1
-  re-check 1 "Yes with changes"; build brief `BRIEF-2.md`): a push that git's own `--porcelain`
-  output marks `[remote rejected]`, with main read back at the base, becomes the existing
-  `Refusal::Rule`, with a fixed text that does not claim a rule refused it; main moved stays
-  `MainMoved` and main unreadable stays `PushFailed`; the reason text is never read. Tests: a local
-  bare remote whose `pre-receive` hook refuses, one that moves main and refuses, an `answer.rs` unit
-  test and a `landing.rs` end-to-end test. The docs half (`.github/workflows/` goes by pull request)
-  is in the 28 November STATE record. Whether GitHub also refuses the `Prepare` push of
-  `refs/tessel/candidate/*` carrying a workflow change is not known; only the dogfood token can show
-  it (Felix or the lander), before the dogfood upgrade. Done: a refused push to `main` rejects the
-  claim after one test run, and the upgrade waits for it.
+  the push (`rev-list --objects --missing=error --quiet`, exit status only), since the remote's
+  receive-pack reports `[remote rejected] (unpacker error)` for a local fault too; the agent's text
+  reads "submit again once, and if it is declined again an operator must look at the server log",
+  because hosts also decline transiently (a GitHub 500, a GitLab hook outage). Left as is (VOTE-1):
+  a claim whose first `Land` was already in doubt (fenced) still waits, so a host that declines it
+  every time sends it round `Prepare` and `Land` (the doubted pair goes from `Prepare` straight to
+  `Land`, with no test run) with the capped backoff until an operator answers; a present but corrupt
+  object, or a local `pack-objects` failure such as a full disk, still reads as a decline and
+  rejects once. The row as filed: a push to `main` that the git host refuses by rule (GH013 for a
+  `.github/workflows` change, since the token has no Workflows permission) is asked again forever by
+  main's code (`doubt.rs:415-420`, `resend_land`); the deployed build rejected it after 4 full
+  re-tests. Design (`~/tessel-orch-notes/2026-11-28/lane-b/lander-workflow-scope/DESIGN-2.md`,
+  DESIGN-REVIEW-1 re-check 1 "Yes with changes"; build brief `BRIEF-2.md`): a push that git's own
+  `--porcelain` output marks `[remote rejected]`, with main read back at the base, becomes the
+  existing `Refusal::Rule`, with a fixed text that does not claim a rule refused it; main moved
+  stays `MainMoved` and main unreadable stays `PushFailed`; the reason text is never read. Tests: a
+  local bare remote whose `pre-receive` hook refuses, one that moves main and refuses, an
+  `answer.rs` unit test and a `landing.rs` end-to-end test. The docs half (`.github/workflows/` goes
+  by pull request) is in the 28 November STATE record. Whether GitHub also refuses the `Prepare`
+  push of `refs/tessel/candidate/*` carrying a workflow change is not known; only the dogfood token
+  can show it (Felix or the lander), before the dogfood upgrade. Done: a refused push to `main`
+  rejects the claim after one test run, and the upgrade waits for it.
 - [ ] **LANDER-SIGNAL-ALL-SITES** — S; from LANDER-SIGNAL-NUMBER's vote (VOTE-1, VOTE-2, VOTE-3).
   Eight sites still print `exit None` for a git killed by a signal, the refusal an agent sees among
   them: `tessel-server/src/landing/answer.rs:25` (`git_note`), `git_read.rs:59` and `:94`,
@@ -2284,8 +2283,14 @@ Lane B:
   `Commit` < Close < `LeaseExpired`). Done: VOTE-1's M1+R and M5+R fail the overflow test. The
   testkit records sends to a closed socket (`src/host/testkit.rs` ~229), which a real adapter drops,
   so a check that counts `Granted` frames (`grants_to`) misses a host that grants the dead waiter
-  but sends nothing; `grants_to`'s only callers are these two tests, so the stored-claims check
-  closes the gap there and no other row is needed (VOTE-3's proposal, checked by the STATE reader).
+  but sends nothing; the stored-claims check closes that gap in these two tests.
+- [ ] **TESTKIT-CLOSED-SENDS** — S, `src/host` (merge path: a vote); from the same vote (VOTE-3)
+  and the STATE reader. Other host tests count `Granted` frames to a closed waiter and never read
+  the stored claims, so they miss a host that grants the dead waiter but sends nothing:
+  `host_a_deferred_withdrawal_runs_before_a_release_queued_earlier` (`src/host/tests.rs` ~3893) is
+  one; find the rest. Either the testkit drops sends to a closed socket, as a real adapter does, or
+  each such test also reads the stored claims. Done: a host that grants a closed waiter and sends
+  nothing fails each such test.
 - [ ] **NIGHTLY-MISSED-1128** — S, lane A (`src/sim`, an Opus review); found 29 November. The
   scheduled Nightly 46140838215 on `02006e2` (28 November) failed: two missed mutants beyond
   `.cargo/mutants-missed-baseline.txt`, both in `src/sim/driver/merge_path.rs`: `Sim::next_due_ms
