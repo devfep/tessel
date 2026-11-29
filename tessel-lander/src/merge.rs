@@ -19,8 +19,9 @@
 //! 6. Only if the tests passed: mint the write credential, push with a lease on the cloned main,
 //!    revoke it.
 //! 7. Decide the outcome from a read of main, never from the push's exit code: repo code ran and
-//!    can fake it. Main at `head` is `Merged`; at `base` it is `PushFailed`; anywhere else it is
-//!    `MainMoved`; unreadable is `PushFailed`. Equality only: landing by ancestry is a later task.
+//!    can fake it. Main at `head` is `Merged`; at `base` it is `PushFailed`, or `PushRefused` when
+//!    git marked the push `[remote rejected]`; anywhere else it is `MainMoved`; unreadable is
+//!    `PushFailed`. Equality only: landing by ancestry is a later task.
 //! 8. Only if main was read at `head`: write the evidence record. The outcome stays `Merged`
 //!    whatever happens there.
 //!
@@ -38,7 +39,7 @@ use tessel_coordinator::protocol::ScopeClaim;
 
 use crate::coverage::{parse_name_status, uncovered_paths, Requirement, MAX_REPORTED_FILES};
 use crate::gate::{parse_gate_config, TESSEL_TOML_PATH};
-use crate::git::{parse_nul_separated, CommandError, Git, MergeSources};
+use crate::git::{parse_nul_separated, CommandError, Git, MergeSources, MAIN_BRANCH};
 use crate::outcome::{
     is_timed_out, EvidenceResult, GateStep, LandedMerge, MergeOutcome, PackageStep, StepOutcome,
 };
@@ -528,6 +529,13 @@ pub fn land(
                 }
             }
         }
+        // Main reads back at the base. Only now is a `[remote rejected]` line a decline and not a
+        // lost lock race, which prints the same marker while main moves.
+        Some(_) if push_declined(&result, head) => MergeOutcome::PushRefused {
+            base: base.clone(),
+            head: head.clone(),
+            result,
+        },
         Some(_) | None => MergeOutcome::PushFailed {
             base: base.clone(),
             head: head.clone(),
@@ -535,6 +543,17 @@ pub fn land(
         },
     };
     Ok(outcome)
+}
+
+/// Whether git's `--porcelain` output marks the push of `head` to main `[remote rejected]`: the
+/// remote's receive side declined the ref. Decided on git's fixed token alone. The `(reason)`
+/// after it is the remote's text and is never read (CLAUDE.md rule 3).
+fn push_declined(result: &GitOutput, head: &Sha) -> bool {
+    let marker = format!("!\t{head}:refs/heads/{MAIN_BRANCH}\t[remote rejected]");
+    result.stdout.lines().any(|line| {
+        line.strip_prefix(&marker)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+    })
 }
 
 /// Whether `head` is an ancestor of main as it is now: main is fetched into `workspace` again,
