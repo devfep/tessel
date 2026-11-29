@@ -4098,22 +4098,30 @@ fn host_a_failed_send_during_an_expiry_commit_withdraws_before_the_next_release_
     let history = kit.history();
     let closed_at = history
         .iter()
-        .position(|o| matches!(o, Output::Close { .. }));
-    let expired_at = history.iter().position(|o| {
-        matches!(
-            o,
-            Output::Send {
-                msg: ServerMsg::LeaseExpired { .. },
-                ..
-            }
-        )
-    });
+        .position(|o| matches!(o, Output::Close { sock, .. } if *sock == a2))
+        .expect("a2's socket was closed");
+    let expired_at = history
+        .iter()
+        .position(|o| {
+            matches!(
+                o,
+                Output::Send {
+                    msg: ServerMsg::LeaseExpired { .. },
+                    ..
+                }
+            )
+        })
+        .expect("the expiry commit's release was sent");
     assert!(
-        closed_at < expired_at && expired_at.is_some(),
+        closed_at < expired_at,
         "the send failed while the expiry commit was out"
     );
     let claims = &state(&kit)["claims"];
-    assert_eq!(claims, &json!({}), "the release granted the closed waiter");
+    assert_eq!(
+        claims,
+        &json!({}),
+        "a claim is left held after a1's release"
+    );
 }
 
 #[test]
