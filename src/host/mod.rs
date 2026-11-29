@@ -193,6 +193,8 @@ pub enum Output {
     Call(Call),
     /// A log line. It names the repo and the operation and never carries a token.
     Log { line: String },
+    /// A log line the operator should act on: adapters log it at WARN, where `Log` is INFO.
+    Warn { line: String },
     /// A counter or gauge sample.
     Metric { name: String, value: u64 },
 }

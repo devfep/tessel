@@ -240,7 +240,7 @@ impl Testkit {
                 }
                 Output::SetWake { at_ms } => self.wake = at_ms,
                 Output::Call(call) => self.calls.push(call),
-                Output::Log { line } => self.logs.push(line),
+                Output::Log { line } | Output::Warn { line } => self.logs.push(line),
                 Output::ReadEvents {
                     sock,
                     from_seq,

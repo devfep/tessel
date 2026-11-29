@@ -899,7 +899,10 @@ impl Sim {
                 };
                 self.answers.push_back(Answer::Input(page));
             }
-            Output::SetSession { .. } | Output::Log { .. } | Output::Metric { .. } => {}
+            Output::SetSession { .. }
+            | Output::Log { .. }
+            | Output::Warn { .. }
+            | Output::Metric { .. } => {}
         }
     }
 
@@ -1195,6 +1198,7 @@ fn call_step(output: &Output) -> Option<Step> {
         | Output::ReadEvents { .. }
         | Output::SetWake { .. }
         | Output::Log { .. }
+        | Output::Warn { .. }
         | Output::Metric { .. } => None,
     }
 }

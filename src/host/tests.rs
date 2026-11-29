@@ -73,6 +73,7 @@ fn label(output: &Output) -> &'static str {
         Output::SetWake { .. } => "SetWake",
         Output::Call(_) => "Call",
         Output::Log { .. } => "Log",
+        Output::Warn { .. } => "Warn",
         Output::Metric { .. } => "Metric",
     }
 }
@@ -2867,11 +2868,24 @@ fn host_the_doubt_line_without_kept_heads_keeps_the_unsure_case_with_its_conditi
 
 /// The warning that a doubted claim's `Prepare` waits at the cap of kept heads.
 fn cap_warnings(kit: &Testkit) -> Vec<String> {
-    let lines = kit.logs().iter();
-    lines
+    let outputs = kit.history().iter();
+    let warned = outputs.filter_map(|output| {
+        let Output::Warn { line } = output else {
+            return None;
+        };
+        Some(line.clone())
+    });
+    warned
         .filter(|line| line.contains("kept-heads cap"))
-        .cloned()
         .collect()
+}
+
+/// The lines logged at INFO that talk of the cap: there are none, the cap line is a warning.
+fn cap_lines_at_info(kit: &Testkit) -> usize {
+    let outputs = kit.history().iter();
+    let lines = outputs
+        .filter(|output| matches!(output, Output::Log { line } if line.contains("kept-heads cap")));
+    lines.count()
 }
 
 #[test]
@@ -2913,7 +2927,17 @@ fn host_a_prepare_waiting_at_the_kept_heads_cap_warns_once_per_claim() {
     }
     let warned = cap_warnings(&kit);
     assert_eq!(warned.len(), 1, "once, not on every pass: {warned:?}");
-    for part in ["WARN", "claim 1", "new", "h1", "h2", "h3"] {
+    assert_eq!(
+        cap_lines_at_info(&kit),
+        0,
+        "the cap line is a warning, not info"
+    );
+    assert!(
+        !warned[0].contains("WARN:"),
+        "the level is the variant's: {}",
+        warned[0]
+    );
+    for part in ["claim 1", "new", "h1", "h2", "h3"] {
         assert!(
             warned[0].contains(part),
             "{part:?} missing from {}",

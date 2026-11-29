@@ -638,6 +638,7 @@ impl RepoTask {
             Output::SetWake { at_ms } => self.wake_at = at_ms,
             Output::Call(call) => self.call(call),
             Output::Log { line } => tracing::info!(repo = %self.id, line = ?line, "host"),
+            Output::Warn { line } => tracing::warn!(repo = %self.id, line = ?line, "host"),
             // The host's socket table is the only record of a session: no runtime here forgets a
             // socket the way hibernation does. Metrics are M6's.
             Output::SetSession { .. } | Output::Metric { .. } => {}

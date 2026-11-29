@@ -302,7 +302,7 @@ impl Inner {
                     self.wake_changed.notify_one();
                 }
                 HostOutput::Call(call) => take_call(st, call, now_ms, pending),
-                HostOutput::Log { line } => st.logs.push(line),
+                HostOutput::Log { line } | HostOutput::Warn { line } => st.logs.push(line),
                 HostOutput::Metric { .. } => {}
             }
         }
