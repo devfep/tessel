@@ -623,8 +623,9 @@ Then:
    head is not on main, the same answer as exit 1, only when all three hold: the clone is full (`git
    rev-parse --is-shallow-repository` prints `false`), `git rev-parse origin/main` equals the sha
    `git ls-remote origin refs/heads/main` prints, and `<head>` is all 40 characters copied from step
-   1: if it were on main, the fetch would have brought it. A mistyped or short head, a shallow clone
-   or a fetch that did not update `origin/main` also exits 128: then fetch again or recopy the head.
+   1: if it were on main, the fetch would have brought it. A mistyped head, a short one that matches
+   no local commit, a shallow clone or a fetch that did not update `origin/main` also exits 128:
+   then fetch again or recopy the head.
    The last column of step 1 lists the kept earlier heads (LAND-DOUBTED-HEADS-KEPT), empty when
    there are none: check each of them the same way. Every pair leased the same base, so at most one
    head is on main.
@@ -659,8 +660,11 @@ that head. `--not-landed` takes no head and drops the journaled head. It is safe
 not on main, or when neither git nor the lander's build has changed since its `Land`: the next
 `Prepare` then answers `already_merged` for work main already holds. Check git in `server.log`: no
 `git version changed` line since the doubt's `since`, and every `the lander's git` start line since
-then names the same version; check the build by no swap since then (the time of `<server
-dir>/bin.prev`, which the swap moves into place). A kept head exists only after such a change
+then names the same version; check the build by no swap or rollback since then: the change time of
+`bin.prev` (`/usr/bin/stat -f %Sc <server dir>/bin.prev`; `/opt/tessel/bin.prev` after the move to
+the service accounts) is the last swap, since a rename keeps the modification time `ls -l` shows. A
+rollback moves `bin.prev` back to `bin`: if `bin.prev` is missing, or its change time is later than
+the doubt's `since`, treat the build as changed. A kept head exists only after such a change
 (LAND-DOUBTED-HEADS-KEPT), and then a rebase of work already on main can make a second copy or a
 conflict, so with kept heads answer `--not-landed` only when step 2 shows the journaled head is not
 on main, never when unsure. With no kept heads and nothing changed, use it when unsure too. If kept
