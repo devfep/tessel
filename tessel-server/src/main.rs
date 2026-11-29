@@ -91,10 +91,11 @@ enum AdminCommand {
         /// earlier head, which the refusal lists.
         #[arg(long, value_name = "HEAD")]
         landed: Option<String>,
-        /// The journaled head is not on main, or you cannot tell: it is dropped. While kept earlier
-        /// heads remain the claim stays in doubt (the output says how many are left) and the next
-        /// is asked at the server's start; with none left the claim goes back to `Prepare`, which
-        /// is safe whatever main is, since a work main already holds is answered as merged.
+        /// The journaled head is not on main: it is dropped. While kept earlier heads remain the
+        /// claim stays in doubt (the output says how many are left) and the next is asked at the
+        /// server's start; with none left the claim goes back to `Prepare`. Safe when the head is
+        /// not on main or git is unchanged since its `Land`; with kept heads (git changed), answer
+        /// it only when the check shows that head is not on main, else fetch again.
         #[arg(long)]
         not_landed: bool,
     },

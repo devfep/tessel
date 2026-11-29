@@ -554,8 +554,10 @@ impl Coordinator {
     /// The operator's answer for the `Land` of `claim` that is in doubt, given after reading main:
     /// the core is fed what a `Reconcile` would have answered, so its rules still apply. `landed`
     /// lands the work from the base the `Land` leased; otherwise the head is dropped and any kept
-    /// earlier head is asked about next, and with none left the claim goes back to `Prepare`,
-    /// which is safe whatever main is (a head already on main is answered `already_merged`).
+    /// earlier head is asked about next, and with none left the claim goes back to `Prepare`.
+    /// That is safe when the head is not on main, or git is unchanged since its `Land` (a head
+    /// already on main is then answered `already_merged`); with kept heads (git changed) answer
+    /// `false` only when the check shows the head is not on main.
     /// Refused when `claim` has no `Land` in flight, in doubt at any stage of its merge or not yet
     /// recovered after a restart.
     pub fn resolve_doubt(

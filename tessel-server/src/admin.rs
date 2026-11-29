@@ -148,8 +148,9 @@ pub enum Answer {
     /// A head of the doubt is on main: the one the `Land` journaled or a kept earlier head. The
     /// head is the one the operator checked; the answer is refused unless it is one of those.
     Landed { head: String },
-    /// The journaled head is not on main, or the operator cannot tell: it is dropped. The claim
-    /// stays in doubt while kept earlier heads remain, and goes back to `Prepare` once none is.
+    /// The journaled head is not on main: it is dropped. The claim stays in doubt while kept
+    /// earlier heads remain, and goes back to `Prepare` once none is. Answer it only when the
+    /// check shows the head is not on main, or git has not changed since its `Land`.
     NotLanded,
 }
 
