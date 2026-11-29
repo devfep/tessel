@@ -648,9 +648,16 @@ by 25 October; the coordinator denied lane A `src/merge.rs` and `docs/configurat
 lane B `src/coordinator/verifying.rs` (three times), each while the other lane held it, and the
 denied lane claimed the file after the holder landed or left it to a follow-up. In flight (votes and
 briefs in `~/tessel-orch-notes/2026-11-29/`):
-- HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, branch task-host-expiry-claims-check, `2c14be7` on
-  `fba2ee5`; merge-path vote 3-0 "Yes"; the lane rebases it onto `bc92504` on branch
-  task-host-expiry-claims-check-2, then the submit; `lane-a/host-expiry-claims-check/`).
+- HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242; merge-path vote 3-0 "Yes" on `2c14be7`, rebased onto
+  `bc92504` as `2669bdd`, range-diff equal; `lane-a/host-expiry-claims-check/`). Its first submit,
+  at 04:23 UTC, was approved and then refused at once ("the submitted commit is not on any branch of
+  your fork"): the orchestrator had not pushed the rebased commit to lane A's fork. A refusal
+  reaches only the lane's inbox, and the orchestrator's landing script watched only `server.log`, so
+  it held the cargo lock until 05:03 UTC and stalled a voter. The orchestrator stopped the script,
+  pushed `2669bdd` to the fork and resubmitted at 05:10 UTC; the landing template now also stops
+  when the claim loses its `[submitted]` mark, and every submit pushes its exact commit to the fork
+  first. The lane's daemon still read the old coordinator head after the rebase; a claim in a new
+  mode on the same file (`edit-signature`) gave the fresh grant that moved it to `bc92504`.
 - LANDER-SIGNAL-ALL-SITES (lane B, claim 244, branch task-lander-signal-all-sites from `bc92504`,
   `e928f71`, `dcb5dcb`; merge-path vote on `dcb5dcb`: votes 1 "Yes" and 3 "Yes with should-fixes",
   vote 2 running; fix pass 1 `f1cb581` adds per-site tests for git_read.rs and staged.rs (each fails
