@@ -102,6 +102,27 @@ pub(super) fn mark_doubt(
     }
 }
 
+/// The `Land` of `pair` is in doubt. If `pair` is a kept earlier pair, it becomes the doubted one
+/// and the pair it replaces is kept: the doubted pair is the one whose `Land` is the latest, the
+/// one `journaled_land` names, the one a `Land` goes out again for and the candidate the last
+/// `Prepare` made.
+fn promote_land_pair(held: ActiveClaim, pair: &(CommitId, CommitId)) -> ActiveClaim {
+    let Some(mut work) = held.work.clone() else {
+        return held;
+    };
+    let Some(at) = work.earlier_lands.iter().position(|kept| kept == pair) else {
+        return held;
+    };
+    work.earlier_lands.remove(at);
+    if let Some(replaced) = work.doubted_land.replace(pair.clone()) {
+        work.earlier_lands.push(replaced);
+    }
+    ActiveClaim {
+        work: Some(work),
+        ..held
+    }
+}
+
 /// The submission is in doubt of a `Land` whose lease a late copy can still use.
 pub(super) fn is_fenced(work: &Submission) -> bool {
     work.in_doubt && work.doubted_land.is_some()
@@ -498,6 +519,7 @@ impl Coordinator {
             | Verdict::Landed { .. }
             | Verdict::AlreadyLanded { .. }
             | Verdict::Infrastructure => {
+                let held = promote_land_pair(held, &(base.clone(), head.clone()));
                 self.enter_doubt(flight, held, (base, head), (Pace::Backoff, now_ms))
             }
         }
