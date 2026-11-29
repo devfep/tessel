@@ -215,20 +215,20 @@ binaries, upgrade as below first.
   running build may have landed, and the new core cannot resolve it (it has no `Land` to ask about).
 - **No git upgrade in doubt.** The lander runs the `git` first on the server's `PATH`, which must be
   2.34 or newer (git's default merge strategy became `ort` there). A git below 2.34 at start stops
-  the server: the lander checks it before the repository is served. Once running, the server logs
-  the version at start (`the lander's git` in `server.log`), re-checks it at each `Prepare`, and
-  logs `git version changed` at WARN, with the old and the new version, when it differs; a restart
-  hides a change, so compare the start lines. A git below 2.34 at a `Prepare` is an infrastructure
-  failure: the work is retried, and work not in doubt is rejected at its fourth try (about three
-  minutes) with the generic infrastructure text, so every queued submission is rejected until git is
-  fixed; work in doubt waits. The next `Prepare` checks again, so no restart is needed once git is
-  fixed. A rebase is deterministic only for one git binary: a newer git can choose another merge
-  strategy and give the same fork on the same base a new head. Upgrade git (`brew upgrade git`) only
-  when no claim is in doubt, read as under "Nothing in flight" (GIT-VERSION-IN-DOUBT in
-  `docs/ROADMAP.md`). On this Mac both Homebrew's git (`/opt/homebrew/bin`, 2.56.0) and Apple's
-  `/usr/bin/git` (2.50.1) pass the floor, but switching between them is itself a git change: keep
-  Homebrew's first on the server's `PATH`. launchd's `PATH` may find `/usr/bin/git` first: check
-  that the `the lander's git` start line matches `/opt/homebrew/bin/git --version`.
+  the server: the lander checks it before the repository is served. At start the server logs the
+  version (`the lander's git` in `server.log`), re-checks it at each `Prepare`, and logs `git
+  version changed` at WARN, with the old and the new version, when it differs; a restart hides a
+  change, so compare the start lines. A git below 2.34 at a `Prepare` is an infrastructure failure:
+  the work is retried, and work not in doubt is rejected at its fourth try (about three minutes)
+  with the generic infrastructure text, so every queued submission is rejected until git is fixed;
+  work in doubt waits. The next `Prepare` checks again, so no restart is needed once git is fixed. A
+  rebase is deterministic only for one git binary: a newer git can choose another merge strategy and
+  give the same fork on the same base a new head. Upgrade git (`brew upgrade git`) only when no
+  claim is in doubt, read as under "Nothing in flight" (GIT-VERSION-IN-DOUBT in `docs/ROADMAP.md`).
+  On this Mac both Homebrew's git (`/opt/homebrew/bin`, 2.56.0) and Apple's `/usr/bin/git` (2.50.1)
+  pass the floor, but switching between them is itself a git change: keep Homebrew's first on the
+  server's `PATH`. launchd's `PATH` may find `/usr/bin/git` first: check that the `the lander's git`
+  start line matches `/opt/homebrew/bin/git --version`.
 - **The build.** Build only from a landed `main` whose CI is green, in a checkout of that commit,
   and copy `tessel-server` and `tessel` with `install -m 755` into `<server dir>/bin.next`. Leave
   `<server dir>/bin` alone until the swap: git's askpass hook is the running server's own

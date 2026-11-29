@@ -37,11 +37,11 @@ orchestrator's reading of the helper, its own miscount: it counted the waiter's 
 poll that caught a holder dropping the lock read as a long ownerless hold;
 `~/tessel-orch-notes/lib/cargo-lock.sh` now counts only polls in a row with no owner file, and the
 orchestrator found no script in use that takes the lock with a bare `mkdir`. On `6cc1089` CI and the
-Adapter suite passed; CI on `8282d2a` was running at 11:25 UTC. In flight: LAND-DOUBTED-HEADS-KEPT
-(lane A, its branch cut at 10:18 UTC from `6cc1089`; a vote follows) and NOTE-FIELDS-ONE-LINE (lane
-B, its branch cut at 11:23 UTC from `8282d2a`; an Opus review follows). Claim 256 (the
-orchestrator's, `docs/ROADMAP.md`, `docs/dogfood.md` and `docs/local-setup.md`) covers this record
-and is released after its merge.
+Adapter suite passed; CI, the Adapter suite and Own users have since passed on `8282d2a`. In flight:
+LAND-DOUBTED-HEADS-KEPT (lane A, its branch cut at 10:18 UTC from `6cc1089`; a vote follows) and
+NOTE-FIELDS-ONE-LINE (lane B, its branch cut at 11:23 UTC from `8282d2a`; an Opus review follows).
+Claim 256 (the orchestrator's, `docs/ROADMAP.md`, `docs/dogfood.md` and `docs/local-setup.md`)
+covers this record and is released after its merge.
 **Earlier (29 November 09:08 UTC):** Main and the coordinator's head at `b2e0af6`. One landing
 through the server since the 08:13 record: DAEMON-INTENT-UPDATE at 09:05:16 UTC as
 `0b6a12f`..`b2e0af6` (claim 249, lane B; held for signature changes and approved by the orchestrator
