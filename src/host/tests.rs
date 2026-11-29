@@ -4078,13 +4078,27 @@ fn grants_to(kit: &Testkit, sock: SocketId) -> usize {
         .count()
 }
 
+/// The closed waiter `a2` was never granted, holds no queued request and leaves no claim held
+/// once a1's release ran. A release that ran before the withdrawal grants x.rs to the dead a2,
+/// and the testkit's record of sends to a closed socket would show that only in `grants_to`
+/// (a real socket drops them): the stored claims are the check that holds either way.
+fn withdrawn_before_grant(kit: &Testkit, a2: SocketId) {
+    assert_eq!(grants_to(kit, a2), 0, "the closed waiter was granted");
+    assert!(!queued(kit, "a2"));
+    let claims = &state(kit)["claims"];
+    assert_eq!(
+        claims,
+        &json!({}),
+        "a claim is left held after a1's release"
+    );
+}
+
 #[test]
 fn host_an_overflow_in_an_expiry_batch_withdraws_before_the_next_release_can_grant() {
     let (kit, a2) = expiry_then_release_with_a_replaying_waiter(true);
     no_batch_was_lost(&kit);
     assert_eq!(close_of(&kit, a2), Some((1013, "replay buffer full")));
-    assert_eq!(grants_to(&kit, a2), 0, "the closed waiter was granted");
-    assert!(!queued(&kit, "a2"));
+    withdrawn_before_grant(&kit, a2);
 }
 
 #[test]
@@ -4092,14 +4106,21 @@ fn host_a_failed_send_during_an_expiry_commit_withdraws_before_the_next_release_
     let (kit, a2) = expiry_then_release_with_a_replaying_waiter(false);
     no_batch_was_lost(&kit);
     assert_eq!(close_of(&kit, a2), Some((1011, "send failed")));
-    assert_eq!(grants_to(&kit, a2), 0, "the closed waiter was granted");
-    assert!(!queued(&kit, "a2"));
+    withdrawn_before_grant(&kit, a2);
 
     let history = kit.history();
     let closed_at = history
         .iter()
         .position(|o| matches!(o, Output::Close { sock, .. } if *sock == a2))
         .expect("a2's socket was closed");
+    let watched_at = history
+        .iter()
+        .position(|o| matches!(o, Output::ReadEvents { sock, .. } if *sock == a2))
+        .expect("a2's replay began");
+    let commit_at = history[..closed_at]
+        .iter()
+        .rposition(|o| matches!(o, Output::Commit { .. }))
+        .expect("a commit was asked before a2 was closed");
     let expired_at = history
         .iter()
         .position(|o| {
@@ -4113,14 +4134,12 @@ fn host_a_failed_send_during_an_expiry_commit_withdraws_before_the_next_release_
         })
         .expect("the expiry commit's release was sent");
     assert!(
-        closed_at < expired_at,
-        "the send failed while the expiry commit was out"
+        watched_at < commit_at,
+        "the expiry commit was asked after a2's replay began"
     );
-    let claims = &state(&kit)["claims"];
-    assert_eq!(
-        claims,
-        &json!({}),
-        "a claim is left held after a1's release"
+    assert!(
+        closed_at < expired_at,
+        "setup premise (R42): a2 was closed while the expiry commit was out, before its release"
     );
 }
 
