@@ -661,10 +661,11 @@ not on main, or when neither git nor the lander's build has changed since its `L
 `Prepare` then answers `already_merged` for work main already holds. Check git in `server.log`: no
 `git version changed` line since the doubt's `since`, and every `the lander's git` start line since
 then names the same version; check the build by no swap or rollback since then: the change time of
-`bin.prev` (`/usr/bin/stat -f %Sc <server dir>/bin.prev`; `/opt/tessel/bin.prev` after the move to
-the service accounts) is the last swap, since a rename keeps the modification time `ls -l` shows. A
-rollback moves `bin.prev` back to `bin`: if `bin.prev` is missing, or its change time is later than
-the doubt's `since`, treat the build as changed. A kept head exists only after such a change
+`bin.prev` (`/usr/bin/stat -f %c <server dir>/bin.prev` prints it in epoch seconds, to compare with
+the doubt's `since` divided by 1000; `/opt/tessel/bin.prev` after the move to the service accounts)
+is the last swap, since a rename keeps the modification time `ls -l` shows. A rollback moves
+`bin.prev` back to `bin`: if `bin.prev` is missing, or its change time is later than the doubt's
+`since`, treat the build as changed. A kept head exists only after such a change
 (LAND-DOUBTED-HEADS-KEPT), and then a rebase of work already on main can make a second copy or a
 conflict, so with kept heads answer `--not-landed` only when step 2 shows the journaled head is not
 on main, never when unsure. With no kept heads and nothing changed, use it when unsure too. If kept
