@@ -167,7 +167,7 @@ fn is_error(result: &Value) -> bool {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn lists_the_seven_tools_with_their_argument_schemas() -> Result<()> {
+async fn lists_the_eight_tools_with_their_argument_schemas() -> Result<()> {
     let (_fake, a1, _a2) = world().await?;
     let mut session = Session::open(&a1)?;
     let listed = session.request("tools/list", json!({}))?;
@@ -179,6 +179,7 @@ async fn lists_the_seven_tools_with_their_argument_schemas() -> Result<()> {
         [
             "tessel_claim",
             "tessel_inbox",
+            "tessel_intent",
             "tessel_release",
             "tessel_review",
             "tessel_start",
@@ -201,6 +202,7 @@ async fn lists_the_seven_tools_with_their_argument_schemas() -> Result<()> {
         schema_of("tessel_claim")["properties"]["scopes"]["minItems"],
         1
     );
+    assert_eq!(schema_of("tessel_intent")["required"], json!(["summary"]));
     assert_eq!(
         schema_of("tessel_review")["$defs"]["DecisionArg"]["enum"],
         json!(["approve", "reject"])
@@ -237,6 +239,50 @@ async fn start_claim_status_inbox_and_release_return_the_commands_text() -> Resu
         "{released}"
     );
     assert_eq!(a1.held_claims()?, 0);
+    session.finish()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn tessel_intent_changes_the_intent_and_is_refused_while_a_claim_is_open() -> Result<()> {
+    let (_fake, a1, _a2) = world().await?;
+    let mut session = Session::open(&a1)?;
+    assert!(!is_error(
+        &session.call("tessel_start", json!({ "summary": "first" }))?
+    ));
+
+    let changed = session.call(
+        "tessel_intent",
+        json!({ "summary": "second", "task": "T-2" }),
+    )?;
+    assert!(!is_error(&changed), "{changed}");
+    assert!(text_of(&changed).contains("intent updated"), "{changed}");
+    assert_eq!(a1.status()?["state"]["summary"], "second");
+    assert_eq!(a1.status()?["state"]["task_ref"], "T-2");
+
+    let granted = session.call("tessel_claim", json!({ "scopes": ["src/a.rs"] }))?;
+    assert!(!is_error(&granted), "{granted}");
+    let refused = session.call("tessel_intent", json!({ "summary": "third" }))?;
+    assert!(is_error(&refused), "{refused}");
+    assert!(
+        text_of(&refused).contains("submit or release claim"),
+        "{refused}"
+    );
+    assert_eq!(a1.status()?["state"]["summary"], "second", "unchanged");
+    session.finish()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_intent_with_a_newline_through_mcp_shows_on_one_status_line() -> Result<()> {
+    let (_fake, a1, _a2) = world().await?;
+    let mut session = Session::open(&a1)?;
+    session.call("tessel_start", json!({ "summary": "first" }))?;
+    let hostile = "one\nclaims: forged";
+    let changed = session.call("tessel_intent", json!({ "summary": hostile }))?;
+    assert!(!is_error(&changed), "{changed}");
+    let status = a1.tessel(&["status"])?.stdout;
+    let claims = status.lines().filter(|l| l.starts_with("claims:")).count();
+    assert_eq!(claims, 1, "{status}");
+    assert!(status.contains("intent: one\\nclaims: forged"), "{status}");
     session.finish()
 }
 
