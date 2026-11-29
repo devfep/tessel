@@ -20,31 +20,34 @@ operator log; nothing reaches an agent and no wire type changes. Its vote
 (`~/tessel-orch-notes/2026-11-29/vote-lander-signal-all-sites/`): 1 "Yes" and 2 "Yes with
 should-fixes" on `dcb5dcb`, then two fix passes (per-site tests for the git_read.rs reports, the
 staged.rs warning and the sudo.rs line; tests for `sweep_candidates` and `holds_in`'s is-ancestor
-arm), and re-checks 3-0 "Yes" on `fc5579f`. Hand mutants of every site are killed; cargo-mutants on
-its tessel-server diff found 16 mutants, 9 caught, 7 unviable, none missed. Linux CI ran before the
-submit on draft pull requests #145 (`624f5f7`) and #146 (`fc5579f`), 27 checks passed on each, both
-closed unmerged with their branches deleted; on `8813902` CI, the Adapter suite and Own users
-passed. The second, NIGHTLY-MISSED-1128, at 07:25 UTC as `995042b`..`bf153e6` (claim 245, lane A;
-`6a9ebc0` and `1117a2f` rebased by the lander onto `8813902`; the daemon copied both notes, the
-corrected one included; tests only in `src/sim/driver/merge_path.rs`), unheld (`src/sim` is not
-sensitive), on an Opus review: REVIEW-1 "Yes with changes" (the first note gave a false reason why
-the `>=` mutant is not equivalent; the real one is that `jump_to_wake` lands the clock exactly on
-the due time), then re-check 1 "Yes" on `1117a2f`; both mutants fail its tests and cargo-mutants on
-the two functions misses none. Two faults in the orchestrator's landing script, both fixed in
+arm), and re-checks 3-0 "Yes" on `fc5579f`. Hand mutants of every site's helper are killed (a site
+that bypassed its helper would still pass: git_read.rs:68 and staged.rs:43, accepted since each site
+is one call); cargo-mutants on its tessel-server diff found 16 mutants, 9 caught, 7 unviable, none
+missed. Linux CI ran before the submit on draft pull requests #145 (`624f5f7`) and #146 (`fc5579f`),
+27 checks passed on each, both closed unmerged with their branches deleted; on `8813902` CI, the
+Adapter suite and Own users passed. The second, NIGHTLY-MISSED-1128, at 07:25 UTC as
+`995042b`..`bf153e6` (claim 245, lane A; `6a9ebc0` and `1117a2f` rebased by the lander onto
+`8813902`; the daemon copied both notes, the corrected one included; tests only in
+`src/sim/driver/merge_path.rs`), unheld (`src/sim` is not sensitive), on an Opus review: REVIEW-1
+"Yes with changes" (the first note gave a false reason why the `>=` mutant is not equivalent; the
+real one is that `jump_to_wake` lands the clock exactly on the due time), then re-check 1 "Yes" on
+`1117a2f`; both mutants fail its tests and cargo-mutants on the two functions misses none. Two
+faults in the orchestrator's landing script, both fixed in
 `~/tessel-orch-notes/lib/land-template.sh`: claim 245's script took claim 244's `landed:` line as
 its own and exited 0 while claim 245 was still queued (claim 245 landed ten minutes later, confirmed
 on `origin/main`) (it now reads the outcome from the lane's own claim: gone is merged, listed but
 not `[submitted]` is refused); and a lane B submit would have checked lane A's fork (the fork now
 comes from the lane daemon's agent name). The load rule now takes the cargo lock first and waits for
 the load while holding it, since a reading taken before a long wait for the lock is stale (voter 3
-of LANDER-SIGNAL-ALL-SITES found it); a cargo lock held for about six minutes with no owner file
-(seen by a voter) was never traced, and `~/tessel-orch-notes/2026-10-28/DOGFOOD-FLOW.md`, which
-every brief cites, no longer tells lanes to take the lock with a bare `mkdir`. Lane B is on
-TESTKIT-CLOSED-SENDS (dispatched 07:30 UTC from `8813902`); lane A is on
-REPLAY-COMMIT-BEFORE-PAGE-DOC (dispatched 07:40 UTC from `bf153e6`). CI on `bf153e6` was running at
-07:45 UTC; the Nightly fix counts only once the next scheduled Nightly finds no missed mutant beyond
-the baseline. Claim 246 (the orchestrator's, `docs/ROADMAP.md`) covers this record and is released
-after its merge.
+of LANDER-SIGNAL-ALL-SITES found it, by its message to the orchestrator;
+`~/tessel-orch-notes/lib/BRIEF-LOAD.md`, the gate scripts and `DOGFOOD-FLOW.md` carry it); a cargo
+lock held for about six minutes with no owner file (seen by a voter) was never traced, and
+`~/tessel-orch-notes/2026-10-28/DOGFOOD-FLOW.md`, which every brief cites, no longer tells lanes to
+take the lock with a bare `mkdir`. Lane B is on TESTKIT-CLOSED-SENDS (dispatched 07:30 UTC from
+`8813902`); lane A is on REPLAY-COMMIT-BEFORE-PAGE-DOC (dispatched 07:40 UTC from `bf153e6`). CI on
+`bf153e6` was running at 07:45 UTC; the Nightly fix counts only once the next scheduled Nightly
+finds no missed mutant beyond the baseline. Claim 246 (the orchestrator's, `docs/ROADMAP.md`) covers
+this record and is released after its merge.
 **Earlier (29 November 05:25 UTC):** Main and the coordinator's head at `2669bdd`. A new
 orchestrator session resumed at 02:10 UTC from the 12:10 record below; it found main's CI, the
 Adapter suite and Own users green, the server up and no lane agent alive. It missed that the
@@ -2292,14 +2295,16 @@ Lane B:
 - [x] **LANDER-SIGNAL-ALL-SITES** (`3db82cf`..`8813902`, landed by the server 29 November;
   merge-path vote, re-checks 3-0 "Yes" on `fc5579f` after two fix passes; Linux CI on drafts #145
   and #146, closed; `~/tessel-orch-notes/2026-11-29/vote-lander-signal-all-sites/`) — S; from
-  LANDER-SIGNAL-NUMBER's vote (VOTE-1, VOTE-2, VOTE-3). Eight sites still print `exit None` for a
-  git killed by a signal (all of them operator log lines; none reaches an agent, by its VOTE-1 on 29
-  November, which corrects this row's "the refusal an agent sees among them"):
-  `tessel-server/src/landing/answer.rs:25` (`git_note`), `git_read.rs:59` and `:94`, `staged.rs:44`,
-  and `tessel-lander/src/candidate.rs:89`, `:116`, `:158` and `:190`; `holds_in` and
-  `main_and_ancestors` drop the status; the `run.rs` signal test does not assert `Some(9)`. Show the
-  signal there (`GitOutput` carries it), with a test. Done: every merge-path report of a git killed
-  by a signal names the signal.
+  LANDER-SIGNAL-NUMBER's vote (VOTE-1, VOTE-2, VOTE-3). As built: one helper, `describe_exit` in
+  `tessel-lander/src/run.rs` (the version check's `describe_version_exit` in `git.rs` wraps it),
+  names the signal at each site, and the `ps` check in `tessel-server/src/landing/sudo.rs` uses it
+  too. The row as filed: eight sites printed `exit None` for a git killed by a signal (all of them
+  operator log lines; none reaches an agent, by its VOTE-1 on 29 November, which corrects this row's
+  "the refusal an agent sees among them"): `tessel-server/src/landing/answer.rs:25` (`git_note`),
+  `git_read.rs:59` and `:94`, `staged.rs:44`, and `tessel-lander/src/candidate.rs:89`, `:116`,
+  `:158` and `:190`; `holds_in` and `main_and_ancestors` drop the status; the `run.rs` signal test
+  does not assert `Some(9)`. Show the signal there (`GitOutput` carries it), with a test. Done:
+  every merge-path report of a git killed by a signal names the signal.
 - [ ] **GIT-VERSION-IN-DOUBT** — S; from SIM-DOUBT-TEST-ANSWER's review. A rebase is deterministic
   only for one git binary: the lander runs the `git` on `PATH` with a 2.31 floor
   (`tessel-lander/src/git.rs:127-147`), and git's default merge strategy moved from recursive to ort
