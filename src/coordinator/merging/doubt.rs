@@ -35,6 +35,12 @@
 //! backoff before the next `Reconcile`. A restart that finds a `Land` marker reconciles at once.
 //! The operator's way out is `Coordinator::resolve_doubt`, which feeds the core the answer a
 //! `Reconcile` would have given.
+//!
+//! A later `Land` of the same doubt replaces `doubted_land`, but the copy of the earlier one may
+//! still land its head, so its pair is kept in `earlier_lands` (at most `MAX_KEPT_LANDS` at a
+//! `Prepared`; none is ever dropped unasked). Every place that ends the doubt first asks a
+//! `Reconcile` about each pair in turn: `Landed` lands that head, and a pair not on main is
+//! dropped, the doubt ending with the last.
 
 use super::{MergeStage, Rejection};
 use crate::coordinator::{ActiveClaim, Coordinator, Effect, InFlight, Submission};
@@ -66,10 +72,16 @@ impl std::fmt::Display for NoLandInDoubt {
 
 impl std::error::Error for NoLandInDoubt {}
 
+/// Most earlier heads one doubt keeps: a new head needs a rebase at the same base that differs,
+/// that is, a change of git, so the bound is generous. A `Prepared` of a fifth head waits.
+pub(super) const MAX_KEPT_LANDS: usize = 4;
+
 /// Record that an attempt may have landed. The first baseline is kept through later doubts: a
 /// landing found later spans from the first main the work may have been landed on. `land` is the
-/// `(base, head)` of the `Land` in doubt, if there is one; it replaces the pair of an earlier
-/// doubt, since it is the lease of the latest `Land` that a late copy can still use.
+/// `(base, head)` of the `Land` in doubt, if there is one; a pair not seen in this doubt becomes
+/// `doubted_land`, since it is the lease of the latest `Land` that a late copy can still use, and
+/// the pair it replaces is kept in `earlier_lands`: its late copy can still land too. A pair
+/// already held, current or kept, changes nothing.
 pub(super) fn mark_doubt(
     work: &mut Submission,
     from: Option<CommitId>,
@@ -79,8 +91,14 @@ pub(super) fn mark_doubt(
         work.in_doubt = true;
         work.unanswered_from = from;
     }
-    if land.is_some() {
-        work.doubted_land = land;
+    let Some(pair) = land else {
+        return;
+    };
+    if work.doubted_land.as_ref() == Some(&pair) || work.earlier_lands.contains(&pair) {
+        return;
+    }
+    if let Some(replaced) = work.doubted_land.replace(pair) {
+        work.earlier_lands.push(replaced);
     }
 }
 
@@ -237,6 +255,7 @@ impl Coordinator {
             in_doubt: false,
             unanswered_from: None,
             doubted_land: None,
+            earlier_lands: Vec::new(),
             retry_at_ms: None,
             ..work
         });
@@ -291,28 +310,78 @@ impl Coordinator {
         let Some(held) = held.filter(|held| held.submitted.is_some() && held.work.is_some()) else {
             return Vec::new();
         };
-        let told = flight.doubt_since_ms.is_some();
+        let pair = (base.clone(), head.clone());
+        let current = held
+            .work
+            .as_ref()
+            .and_then(|work| work.doubted_land.clone());
         match found {
             Reconciliation::Landed => self.land(claim, &held, Some(base), head, now_ms),
+            // Main is at the base: a kept head's `Reconcile` found nothing, and the `Land` that
+            // goes out again is the doubt's current one, never an older one.
             Reconciliation::NotLanded { main: Some(main) } if *main == base => {
-                self.resend_land(flight, held, (base, head))
+                let resend = current.filter(|current| *current != pair).unwrap_or(pair);
+                self.resend_land(flight, held, resend)
             }
             Reconciliation::NotLanded { main: Some(_) } => {
-                let (held, mut effects) = self.end_doubt(claim, held, told);
-                effects.extend(self.retry_after_move(claim, held, now_ms));
-                effects
+                self.drop_asked_pair(flight, held, pair, (now_ms, true))
             }
             // Only the operator leaves main unsaid. Nobody said main moved, so this is no
             // contention: the claim goes back to `Prepare` and nothing is counted.
             Reconciliation::NotLanded { main: None } => {
-                let (held, effects) = self.end_doubt(claim, held, told);
-                self.state.claims.insert(claim.0, held);
-                effects
+                self.drop_asked_pair(flight, held, pair, (now_ms, false))
             }
             Reconciliation::Unknown => {
                 self.enter_doubt(flight, held, (base, head), (Pace::Backoff, now_ms))
             }
         }
+    }
+
+    /// The `Reconcile` of `dropped` found it not on main. Every other pair of the doubt is asked
+    /// about next, the newest kept first; when none is left the doubt ends, and counts a move of
+    /// main if `counts_move` (the answer said where main is).
+    fn drop_asked_pair(
+        &mut self,
+        flight: InFlight,
+        held: ActiveClaim,
+        dropped: (CommitId, CommitId),
+        (now_ms, counts_move): (u64, bool),
+    ) -> Vec<Effect> {
+        let claim = flight.claim;
+        let told = flight.doubt_since_ms.is_some();
+        let Some(mut work) = held.work.clone() else {
+            return Vec::new();
+        };
+        if work.doubted_land.as_ref() == Some(&dropped) {
+            work.doubted_land = work.earlier_lands.pop();
+        } else {
+            work.earlier_lands.retain(|pair| *pair != dropped);
+        }
+        if let Some(next) = work.doubted_land.clone() {
+            let held = ActiveClaim {
+                work: Some(work),
+                ..held
+            };
+            return self.reconcile_before_ending(flight, held, next, (Pace::AtOnce, now_ms));
+        }
+        let (held, mut effects) = self.end_doubt(claim, held, told);
+        if counts_move {
+            effects.extend(self.retry_after_move(claim, held, now_ms));
+        } else {
+            self.state.claims.insert(claim.0, held);
+        }
+        effects
+    }
+
+    /// The pairs of the earlier `Land`s of `claim`'s doubt that are still to be asked about, the
+    /// newest last. The pair `journaled_land` gives is not among them.
+    pub fn kept_lands(&self, claim: ClaimId) -> Vec<(CommitId, CommitId)> {
+        let work = self
+            .state
+            .claims
+            .get(&claim.0)
+            .and_then(|held| held.work.as_ref());
+        work.map_or_else(Vec::new, |work| work.earlier_lands.clone())
     }
 
     /// The claims of `agent` whose landing is in doubt now, for the `Welcome` it gets.
@@ -407,11 +476,11 @@ impl Coordinator {
                 self.reject_work(claim, held, Rejection::plain(reason), now_ms)
             }
             Verdict::MainMoved => {
-                let doubted = held
-                    .work
-                    .as_ref()
-                    .and_then(|work| work.doubted_land.clone());
-                if let Some(pair) = doubted.filter(|(_, doubted)| fenced && *doubted != head) {
+                let work = held.work.as_ref();
+                let doubted = work.and_then(|work| work.doubted_land.clone());
+                let kept = work.is_some_and(|work| !work.earlier_lands.is_empty());
+                let unasked = |doubted: &CommitId| fenced && (*doubted != head || kept);
+                if let Some(pair) = doubted.filter(|(_, doubted)| unasked(doubted)) {
                     return self.reconcile_before_ending(
                         flight,
                         held,
@@ -461,7 +530,8 @@ impl Coordinator {
 
     /// The operator's answer for the `Land` of `claim` that is in doubt, given after reading main:
     /// the core is fed what a `Reconcile` would have answered, so its rules still apply. `landed`
-    /// lands the work from the base the `Land` leased; otherwise the claim goes back to `Prepare`,
+    /// lands the work from the base the `Land` leased; otherwise the head is dropped and any kept
+    /// earlier head is asked about next, and with none left the claim goes back to `Prepare`,
     /// which is safe whatever main is (a head already on main is answered `already_merged`).
     /// Refused when `claim` has no `Land` in flight, in doubt at any stage of its merge or not yet
     /// recovered after a restart.
@@ -469,6 +539,38 @@ impl Coordinator {
         &mut self,
         claim: ClaimId,
         landed: bool,
+        now_ms: u64,
+    ) -> Result<Vec<Effect>, NoLandInDoubt> {
+        let found = if landed {
+            Reconciliation::Landed
+        } else {
+            Reconciliation::NotLanded { main: None }
+        };
+        self.resolve_pair(claim, None, &found, now_ms)
+    }
+
+    /// The operator found `head`, one of the kept earlier heads of `claim`'s doubt, on main.
+    pub fn resolve_doubt_landed_head(
+        &mut self,
+        claim: ClaimId,
+        head: &CommitId,
+        now_ms: u64,
+    ) -> Result<Vec<Effect>, NoLandInDoubt> {
+        let pair = self
+            .kept_lands(claim)
+            .into_iter()
+            .find(|(_, kept)| kept == head);
+        let pair = pair.ok_or(NoLandInDoubt { claim })?;
+        self.resolve_pair(claim, Some(pair), &Reconciliation::Landed, now_ms)
+    }
+
+    /// `found`, applied as the answer of the `Reconcile` of `pick` (the pair the merge is at when
+    /// none).
+    fn resolve_pair(
+        &mut self,
+        claim: ClaimId,
+        pick: Option<(CommitId, CommitId)>,
+        found: &Reconciliation,
         now_ms: u64,
     ) -> Result<Vec<Effect>, NoLandInDoubt> {
         let now_ms = now_ms.max(self.state.clock_ms);
@@ -482,27 +584,28 @@ impl Coordinator {
         };
         let dispatch = flight.dispatch;
         let mut effects = Vec::new();
+        let pace = (Pace::AtOnce, now_ms);
         match flight.stage.clone() {
             MergeStage::Land { base, head } => {
                 self.state.merge_in_flight = None;
-                let pace = (Pace::AtOnce, now_ms);
-                effects.extend(self.enter_doubt(flight, held, (base, head), pace));
+                let pair = pick.unwrap_or((base, head));
+                effects.extend(self.enter_doubt(flight, held, pair, pace));
             }
-            MergeStage::Reconcile { .. } => {}
+            MergeStage::Reconcile { base, head } => {
+                if let Some(pair) = pick.filter(|pair| *pair != (base.clone(), head.clone())) {
+                    self.state.merge_in_flight = None;
+                    effects.extend(self.enter_doubt(flight, held, pair, pace));
+                }
+            }
             MergeStage::Prepare | MergeStage::Test { .. } | MergeStage::Unstaged => {
-                let Some(pair) = self.doubted_pair(claim) else {
+                let Some(pair) = pick.or_else(|| self.doubted_pair(claim)) else {
                     return Err(NoLandInDoubt { claim });
                 };
                 self.state.merge_in_flight = None;
-                effects.extend(self.enter_doubt(flight, held, pair, (Pace::AtOnce, now_ms)));
+                effects.extend(self.enter_doubt(flight, held, pair, pace));
             }
         }
-        let found = if landed {
-            Reconciliation::Landed
-        } else {
-            Reconciliation::NotLanded { main: None }
-        };
-        effects.extend(self.apply_reconciliation(dispatch, &found, now_ms));
+        effects.extend(self.apply_reconciliation(dispatch, found, now_ms));
         Ok(effects)
     }
 }

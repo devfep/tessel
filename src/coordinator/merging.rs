@@ -61,7 +61,7 @@ mod doubt;
 
 pub use doubt::{NoLandInDoubt, Reconciliation};
 
-use doubt::{is_fenced, mark_doubt, Pace};
+use doubt::{is_fenced, mark_doubt, Pace, MAX_KEPT_LANDS};
 
 use crate::merge::{
     infra_backoff_ms, MergeOutcome, MergeRecord, ReviewDecision, ReviewRecord, Verdict,
@@ -566,8 +566,12 @@ impl Coordinator {
             if leased != base {
                 let pair = (leased, doubted_head);
                 return self.reconcile_before_ending(flight, held, pair, (Pace::AtOnce, now_ms));
-            } else if doubted_head == head {
+            } else if doubted_head == head
+                || work.earlier_lands.contains(&(base.clone(), head.clone()))
+            {
                 next = MergeStage::Land { base, head };
+            } else if work.earlier_lands.len() >= MAX_KEPT_LANDS {
+                return self.wait_in_doubt(flight, held, now_ms);
             }
         }
         self.advance(flight, next);

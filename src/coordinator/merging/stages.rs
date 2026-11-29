@@ -2635,9 +2635,16 @@ fn a_prepare_of_an_earlier_head_goes_straight_to_land() {
 #[test]
 fn a_reconcile_of_an_earlier_head_that_cannot_answer_asks_the_same_pair_again() {
     let (mut c, claim, reconcile) = two_doubted_heads();
-    c.reconcile_outcome(reconcile.id, &at_main(HEAD), NOW + 30_000);
-    let earlier = due_reconcile(&mut c, claim);
-    c.reconcile_outcome(earlier.id, &Reconciliation::Unknown, NOW + 30_001);
+    let flight = c
+        .state
+        .merge_in_flight
+        .as_mut()
+        .expect("a Reconcile is out");
+    flight.stage = MergeStage::Reconcile {
+        base: commit(OLD),
+        head: commit(HEAD),
+    };
+    c.reconcile_outcome(reconcile.id, &Reconciliation::Unknown, NOW + 30_001);
     let again = due_reconcile(&mut c, claim);
     assert_eq!(stage_pair(&again), (commit(OLD), commit(HEAD)));
     assert_eq!(
@@ -2712,4 +2719,21 @@ fn no_kept_head_is_written_when_there_is_none_and_one_reads_back() {
     assert!(!serde_json::to_string(&plain)
         .unwrap()
         .contains("earlier_lands"));
+}
+
+#[test]
+fn the_operator_can_name_a_kept_head_as_the_one_on_main() {
+    let (mut c, claim, _) = two_doubted_heads();
+    let unknown = commit("2222222222222222222222222222222222222222");
+    assert!(c
+        .resolve_doubt_landed_head(claim, &unknown, NOW + 40_000)
+        .is_err());
+    let effects = c
+        .resolve_doubt_landed_head(claim, &commit(HEAD), NOW + 40_001)
+        .expect("a kept head");
+    assert_eq!(
+        merged_span(&effects),
+        Some((Some(commit(OLD)), commit(HEAD)))
+    );
+    assert_eq!(c.kept_lands(claim), vec![], "the doubt is over");
 }
