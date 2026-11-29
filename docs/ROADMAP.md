@@ -7,9 +7,47 @@ are in git history (`78bcb9a` and earlier).
 
 ## STATE (rewritten at every dispatch, verdict, merge and close)
 
-**As of:** 2026-11-28 12:10 UTC (a checkpoint). Main and the coordinator's head at `a6976df`; CI and
-the Adapter suite passed on `02006e2` and `87279e0`; on `a6976df` the Adapter suite and Own users
-passed, and CI was still running at 12:10 UTC. `02006e2`'s changed-lines job checks only that
+**As of:** 2026-11-29 04:00 UTC. Main and the coordinator's head at `bc92504`. A new orchestrator
+session resumed at 02:10 UTC from the 12:10 record below; it found every check green, the server up
+and no lane agent alive. Two landings through the server since, both held for sensitive paths and
+approved by the orchestrator. HOST-FAILED-SEND-EXPIRY-PINS at 02:43 UTC as `377d057`..`fba2ee5`
+(claim 241, lane A; `336ccba`, `5ee718f` rebased onto `d0865f1` unchanged; the daemon copied both
+notes): the failed-send expiry test now also checks that a2's Close comes before the expiry commit's
+release sends and that the stored claims are empty after a1's release, so a release that grants the
+closed waiter while a real adapter drops sends to closed sockets fails it (the lane's mutant AP, the
+reviewer's X1P and X3P). The orchestrator approved its hold on one Opus review (REVIEW-1 "Yes" and
+re-check 1 "Yes"); `src/host/` is a sensitive path, so the standing order of 30 October required a
+vote first. The orchestrator's landing template approved any hold; it now stops on a hold unless
+the claim is named in `APPROVE_HELD` after its vote. The vote was held after the landing
+(`~/tessel-orch-notes/2026-11-29/vote-host-failed-send-expiry-pins/`): one "Yes" and two "Yes with
+should-fixes", no must-fix, so the landing stands; the overflow twin had the same gap
+(HOST-EXPIRY-CLAIMS-CHECK). CI (46217119195) and the Adapter suite (46217119142) passed on
+`fba2ee5`. LANDER-WORKFLOW-SCOPE at 03:53 UTC as `62f2382`..`bc92504` (claim 240, lane B, a
+fast-forward: ten commits rebased by the lane onto `fba2ee5`, range-diff all equal, notes kept), on
+a merge-path vote (`~/tessel-orch-notes/2026-11-29/vote-lander-workflow-scope/`): three "Yes with
+should-fixes" on `b2c0229`, two fix passes, re-check 2 3-0 "Yes" on `70702c7`. A push to main that
+git's `--porcelain` output marks `[remote rejected]`, with main read back at the base and the
+lander's workspace holding every object of the push (`git rev-list --objects --missing=error
+--quiet`, its exit status only), is now `MergeOutcome::PushRefused`, answered as
+`Refusal::Rule{ProtectedRef}`; ProtectedRef's fixed text says the git host declined the update and
+that one resubmission is safe. A workspace missing objects stays `PushFailed`: git prints the same
+marker for a local `(unpacker error)`, and the reason text, the remote's, is never read. The
+operator's warn line carries base, head, the porcelain line and the push's stderr (GitHub's
+`remote:` lines), bounded and quoted; nothing new reaches an agent. A `Land` sent again in doubt
+(fenced) still waits as before. Linux CI ran before the submit on draft pull request #143 (27 checks
+passed on `70702c7`; its first runs failed at start-up with no jobs, a GitHub fault, and passed when
+re-triggered); #143 was closed unmerged and its branch deleted. On `bc92504` the Adapter suite
+(46222351020) and Own users (46222351254) passed; CI (46222350989) was running at 04:00 UTC. The
+deployed server still runs the older build, so the new rule applies only after the upgrade. One
+voter ran about 10 s of cargo at a 1-minute load of 47 (the cap is 22): its check missed it; the
+load came from a VM that is not ours. In flight: HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242,
+`2c14be7` on `fba2ee5`; votes 2 and 3 "Yes", vote 1 waiting; it rebases onto `bc92504` before its
+submit) and LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC from `bc92504`; a vote follows).
+Notes for both lanes are in `~/tessel-orch-notes/2026-11-29/`. Claim 243 (the orchestrator's,
+`docs/ROADMAP.md` and `docs/dogfood.md`) covers this record and is released after its merge.
+**Earlier (28 November 12:10 UTC, a checkpoint):** Main and the coordinator's head at `a6976df`;
+CI and the Adapter suite passed on `02006e2` and `87279e0`; on `a6976df` the Adapter suite and Own
+users passed, and CI was still running at 12:10 UTC. `02006e2`'s changed-lines job checks only that
 commit's lines; the reviewer's run below shows the 17 caught. Three landings through the server
 since 05:15, claims 239 and 238 held for review as signature changes and approved by the
 orchestrator; claim 235 went straight to the queue. MAIN-RED-SIM-MUTANTS at 11:28 UTC as `02006e2`
@@ -590,15 +628,11 @@ submit` in the lane's worktree and decides holds as `orchestrator`. Two lanes ra
 by 25 October; the coordinator denied lane A `src/merge.rs` and `docs/configuration.md` (twice) and
 lane B `src/coordinator/verifying.rs` (three times), each while the other lane held it, and the
 denied lane claimed the file after the holder landed or left it to a follow-up. In flight (votes and
-briefs in `~/tessel-orch-notes/2026-10-30/`, `2026-10-31/`, `2026-11-26/` and `2026-11-27/`):
-- SIM-DOUBT-PREPARED-TRAFFIC (lane A, branch task-sim-doubt-prepared-traffic at `bfdf49b`; Opus
-  re-check 2 "No" to accepting its coverage loss; fix pass 3 (drop the forced refusal's rate-limit
-  window) running under a new claim;
-  `~/tessel-orch-notes/2026-11-27/lane-a/sim-doubt-prepared-traffic/`).
-- NIGHTLY-MUTANT-TIMEOUTS (lane B, dispatched 22:50 UTC, branch task-nightly-mutant-timeouts from
-  `df625c2`; test-only bounds for two timed-out mutants, the third explained;
-  `~/tessel-orch-notes/2026-11-27/lane-b/nightly-mutant-timeouts/`). SIM-DOUBT-LIVENESS (lane B)
-  follows SIM-DOUBT-PREPARED-TRAFFIC's landing, on DESIGN-2.
+briefs in `~/tessel-orch-notes/2026-11-29/`):
+- HOST-EXPIRY-CLAIMS-CHECK (lane A, claim 242, branch task-host-expiry-claims-check, `2c14be7` on
+  `fba2ee5`; merge-path vote: 2 "Yes", 1 waiting; `lane-a/host-expiry-claims-check/`).
+- LANDER-SIGNAL-ALL-SITES (lane B, dispatched 03:58 UTC, branch task-lander-signal-all-sites from
+  `bc92504`; a vote follows; `lane-b/lander-signal-all-sites/`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
   `ServerMsg::MergeDoubt` with no version bump, against invariant 13); Felix put that to a vote,
   three Opus voters all chose to keep it with changes, and the orchestrator merged their
@@ -652,8 +686,8 @@ to add it was wrong (`docs/dogfood.md` withholds it as a backstop), so it stays 
 `.github/workflows/` change goes by pull request; before the dogfood upgrade, a push with the
 dogfood token of a `refs/tessel/candidate/*` ref carrying a `.github/workflows` change, to learn
 whether GitHub refuses it at `Prepare` (LANDER-WORKFLOW-SCOPE; the orchestrator never reads that
-token), and the upgrade now also waits on LANDER-WORKFLOW-SCOPE's `Land` half, since main's code
-asks a refused `Land` again forever; whether leases pause while the machine is suspended
+token; LANDER-WORKFLOW-SCOPE's `Land` half landed on 29 November as `bc92504`, so main's code no
+longer asks a declined first `Land` again); whether leases pause while the machine is suspended
 (CLAIM-LEASE-LAPSE, PROPOSAL-SUSPEND.md above; it changes I10; two claims lapsing together under
 load at 13:29 UTC, above, is new evidence, by inference, that a stalled server, not only a sleeping
 one, lapses open claims); a second reviewer, to decide claim 153, which now also blocks lanes (the
@@ -676,15 +710,13 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** LANDER-WORKFLOW-SCOPE's `Land` half (lane B, BRIEF-2:
-`~/tessel-orch-notes/2026-11-28/lane-b/lander-workflow-scope/`, merge path: a vote); for lane A,
-HOST-FAILED-SEND-EXPIRY-PINS or REPLAY-COMMIT-BEFORE-PAGE-DOC (`src/host`, away from
-`tessel-lander`); LANDER-SIGNAL-ALL-SITES after LANDER-WORKFLOW-SCOPE (both change `tessel-lander`);
-LANE-GATE-MUTANTS; the other of the two host rows;
-GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE; TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's code on Felix's
-decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is
-decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local
-connections on a world-writable socket; he closes it before the accounts move.
+**Next:** HOST-EXPIRY-CLAIMS-CHECK's submit after its vote (lane A); LANDER-SIGNAL-ALL-SITES'
+vote (lane B, running); for lane A then REPLAY-COMMIT-BEFORE-PAGE-DOC or TESTKIT-CLOSED-SENDS
+(`src/host`, merge path: votes); LANE-GATE-MUTANTS; GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE;
+TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of
+SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips
+R20, an M5 done check). Felix's Homebrew postgres trusts local connections on a world-writable
+socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2169,11 +2201,22 @@ Lane B:
   with `CARGO_TARGET_DIR` set uses `--jobs 1`: with two jobs both build one test binary, and a
   mutant can be tested against the other job's build (MAIN-RED-SIM-MUTANTS' review). Done: the gate
   scripts and the brief template carry it.
-- [ ] **LANDER-WORKFLOW-SCOPE** — S, lane B (`tessel-lander`, `tessel-server/src/landing`,
-  `src/merge.rs`; merge path: a vote); found 28 November (claim 229). A push to `main` that the git
-  host refuses by rule (GH013 for a `.github/workflows` change, since the token has no Workflows
-  permission) is asked again forever by main's code (`doubt.rs:415-420`, `resend_land`); the
-  deployed build rejected it after 4 full re-tests. Design
+- [x] **LANDER-WORKFLOW-SCOPE** (`62f2382`..`bc92504`, landed by the server 29 November, a
+  fast-forward; merge-path vote three "Yes with should-fixes" on `b2c0229`, two fix passes, re-check
+  2 3-0 "Yes" on `70702c7`; Linux CI on draft #143, closed unmerged;
+  `~/tessel-orch-notes/2026-11-29/vote-lander-workflow-scope/`) — S, lane B (`tessel-lander`,
+  `tessel-server/src/landing`, `src/merge.rs`; merge path: a vote); found 28 November (claim 229).
+  As built: a decline is `PushRefused` only when the lander's workspace also holds every object of
+  the push (`rev-list --objects --missing=error --quiet`, exit status only), since git prints
+  `[remote rejected] (unpacker error)` for a local fault too; the agent's text says one resubmission
+  is safe, because hosts also decline transiently (a GitHub 500, a GitLab hook outage). Left as is
+  (VOTE-1): a claim whose first `Land` was already in doubt (fenced) still waits, so a host that
+  declines it every time sends it round `Prepare`, `Test` (a full test run) and `Land` with the
+  capped backoff until an operator answers; a present but corrupt object, or a local
+  `pack-objects` failure such as a full disk, still reads as a decline and rejects once. The row as
+  filed: a push to `main` that the git host refuses by rule (GH013 for a `.github/workflows`
+  change, since the token has no Workflows permission) is asked again forever by main's code
+  (`doubt.rs:415-420`, `resend_land`); the deployed build rejected it after 4 full re-tests. Design
   (`~/tessel-orch-notes/2026-11-28/lane-b/lander-workflow-scope/DESIGN-2.md`, DESIGN-REVIEW-1
   re-check 1 "Yes with changes"; build brief `BRIEF-2.md`): a push that git's own `--porcelain`
   output marks `[remote rejected]`, with main read back at the base, becomes the existing
@@ -2212,10 +2255,25 @@ Lane B:
   `host_live_events_below_the_start_of_a_replay_are_never_buffered`, out of order on purpose, kills
   it (R36). `Output::Commit` and `ReadEvents` (`src/host/mod.rs`) should say that the host never
   buffers an event below a replay's start, and name that test. Done: the contract text says so.
-- [ ] **HOST-FAILED-SEND-EXPIRY-PINS** — S; from REPLAY-ORDER-CONTRACT's vote (VOTE-2, VOTE-3). The
+- [x] **HOST-FAILED-SEND-EXPIRY-PINS** (`377d057`..`fba2ee5`, landed by the server 29 November;
+  approved on one Opus review, "Yes" and re-check 1 "Yes", where the standing order required a vote:
+  `src/host/` is sensitive; the vote held after the landing was one "Yes" and two "Yes with
+  should-fixes", no must-fix; `~/tessel-orch-notes/2026-11-29/vote-host-failed-send-expiry-pins/`)
+  — S; from REPLAY-ORDER-CONTRACT's vote (VOTE-2, VOTE-3). The
   failed-send expiry test in `src/host/tests.rs`, the overflow test's twin, kills none of the eleven
   hand mutants the voters applied, before or after the change. Make it pin what it is named for, or
   fold it into the overflow test. Done: a mutant of the failed-send path fails it.
+- [ ] **HOST-EXPIRY-CLAIMS-CHECK** — S, lane A (`src/host/tests.rs`; merge path: a vote); from
+  HOST-FAILED-SEND-EXPIRY-PINS' post-landing vote (VOTE-1, VOTE-3). The overflow expiry test has the
+  gap its twin had: it survives a release that grants the closed waiter while `release` drops sends
+  to a closed socket. One helper (no grant to a2, nothing queued, the stored claims empty) for both
+  expiry tests, and the failed-send test's order check pinned from both sides (`ReadEvents` <
+  `Commit` < Close < `LeaseExpired`). Done: VOTE-1's M1+R and M5+R fail the overflow test.
+- [ ] **TESTKIT-CLOSED-SENDS** — S, `src/host` (merge path: a vote); from the same vote (VOTE-3).
+  The testkit records sends to a closed socket (`src/host/testkit.rs` ~229), which a real adapter
+  drops, so every test that counts `Granted` frames to a closed waiter (`grants_to`) can pass while
+  the host grants the dead waiter. Either the testkit drops them, or those tests also read the
+  stored claims. Done: a host that grants a closed waiter fails each such test.
 - [x] **SIM-DOUBT-TEST-ANSWER** (closed 28 November as a note, no code: lane A's DESIGN-1 and
   review-sdl-design's DESIGN-REVIEW-1,
   `~/tessel-orch-notes/2026-11-28/lane-a/sim-doubt-test-answer/`) — S, lane A; from
