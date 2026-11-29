@@ -114,6 +114,7 @@ pub async fn run(command: Command) -> anyhow::Result<ExitCode> {
             };
             Ok(report.emit())
         }
+        Command::Intent { summary, task } => Ok(intent(&cwd, summary, task).await?.emit()),
         Command::Status { json } => Ok(status(&cwd, json).await?.emit()),
         Command::Inbox { all } => Ok(inbox(&cwd, all)?.emit()),
         Command::Release { claim } => Ok(release(&cwd, claim).await?.emit()),
@@ -213,6 +214,28 @@ async fn call_daemon(worktree: &Worktree, request: &Request) -> anyhow::Result<R
 }
 
 // ---------- start ----------
+
+/// Gives the running daemon a new intent and task reference. Its claims stay held with the
+/// intent they were made with; later claims and the submit note carry the new one.
+pub async fn intent(
+    cwd: &Path,
+    summary: String,
+    task_ref: Option<String>,
+) -> anyhow::Result<Report> {
+    let worktree = Worktree::discover(cwd)?;
+    let request = Request::Intent { summary, task_ref };
+    match call_daemon(&worktree, &request).await? {
+        Reply::Status { state } => Ok(Report::ok(format!(
+            "intent updated; {} claim(s) stay held with the intent they were made with\n",
+            state.claims.len()
+        ))),
+        Reply::Failed { message } => bail!(message),
+        reply @ (Reply::Claim { .. }
+        | Reply::Released { .. }
+        | Reply::Submit { .. }
+        | Reply::Stopping { .. }) => bail!("unexpected reply from the daemon: {reply:?}"),
+    }
+}
 
 pub async fn start(cwd: &Path, summary: String, task: Option<String>) -> anyhow::Result<Report> {
     let worktree = Worktree::discover(cwd)?;

@@ -54,6 +54,15 @@ enum Command {
         #[arg(long)]
         task: Option<String>,
     },
+    /// Give the running daemon a new intent, for the next task. Claims you hold stay held, with
+    /// the intent they were made with; claims made later and the submit note carry the new one.
+    Intent {
+        /// One line on what this work is for; other agents see it when they are denied.
+        summary: String,
+        /// Task reference, for example an issue id. Left out, the reference is cleared.
+        #[arg(long)]
+        task: Option<String>,
+    },
     /// Claim scopes: `dir/`, `path/file.rs` or `path/file.rs::qualified::name`.
     Claim {
         #[arg(required = true)]
@@ -267,6 +276,7 @@ fn main() -> ExitCode {
         Command::Init(_)
         | Command::Start { .. }
         | Command::Claim { .. }
+        | Command::Intent { .. }
         | Command::Status { .. }
         | Command::Inbox { .. }
         | Command::Release { .. }

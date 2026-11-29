@@ -54,6 +54,12 @@ pub enum Request {
         touched: Vec<ScopeClaim>,
         decisions: DecisionRecord,
     },
+    /// Replace the intent and task reference that later claims and the submit note carry. Held
+    /// claims stay as they are; the answer is `Reply::Status`.
+    Intent {
+        summary: String,
+        task_ref: Option<String>,
+    },
     Stop,
 }
 

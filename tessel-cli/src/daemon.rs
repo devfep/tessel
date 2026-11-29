@@ -2089,6 +2089,14 @@ impl Daemon {
                     state: Box::new(self.state.clone()),
                 });
             }
+            Request::Intent { summary, task_ref } => {
+                self.state.summary = summary;
+                self.state.task_ref = task_ref;
+                self.persist();
+                let _ = reply.send(Reply::Status {
+                    state: Box::new(self.state.clone()),
+                });
+            }
             request @ (Request::Claim { .. } | Request::Ensure { .. }) => {
                 self.handle_claim(request, reply);
             }
@@ -2158,6 +2166,7 @@ impl Daemon {
             }
             Request::Ensure { wanted } => self.ensure(&wanted, reply),
             Request::Status
+            | Request::Intent { .. }
             | Request::Release { .. }
             | Request::JoinRace { .. }
             | Request::Submit { .. }
