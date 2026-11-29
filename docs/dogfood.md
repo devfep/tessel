@@ -619,8 +619,10 @@ Then:
    path would make an empty file and fail with `no such table: kv`.
 2. In a checkout of the trunk (the lander's own clones are deleted after each call), run `git fetch
    origin main`, then `git merge-base --is-ancestor <head> origin/main`. Exit 0 means the head is on
-   main. Exit 1 means it is not. Exit 128 means the checkout does not know the commit: fetch again
-   (answer `--not-landed` on it only for a claim with no kept heads; see below).
+   main. Exit 1 means it is not. Exit 128 means the checkout does not have the commit. In a full
+   clone (`git rev-parse --is-shallow-repository` prints `false`) whose `git fetch origin main`
+   succeeded, that means the head is not in main's history, the same answer as exit 1: if it were on
+   main, the fetch would have brought it. In a shallow clone, or if the fetch failed, fetch again.
    The last column of step 1 lists the kept earlier heads (LAND-DOUBTED-HEADS-KEPT), empty when
    there are none: check each of them the same way. Every pair leased the same base, so at most one
    head is on main.
@@ -652,26 +654,28 @@ and read `/var/log/tessel-server.log`.
 `<head>` is the head the `Land` journaled or one of the kept earlier heads (the refusal lists them);
 `admin resolve` prints the claim's base and head either way. Use it only when step 2 exits 0 for
 that head. `--not-landed` takes no head and drops the journaled head. It is safe when that head is
-not on main, or when git has not changed since its `Land`: the next `Prepare` then answers
-`already_merged` for work main already holds. A kept head exists only after a git change
-(LAND-DOUBTED-HEADS-KEPT), and a newer git can rebase work that is already on main into a second
-copy or a conflict, so with kept heads answer `--not-landed` only when step 2 exits 1 for the
-journaled head, never when unsure. With no kept heads, and git unchanged as "No git upgrade in
-doubt" requires, use it when unsure or when step 2 exits 1 or 128. If kept heads remain, the claim
-stays in doubt, `admin resolve` says so and prints `heads_left`, and the server's start asks about
-the next one; answer again to drop it (at most five answers in all). With none left it sends the
-claim back to `Prepare`, which answers `already_merged` if the work is on main after all. Both
-refuse while a server holds the store, and when the claim has no `Land` in flight. Then start the
-server. The answer is the one a `Reconcile` would have given: the core still applies its own rules.
-After `--landed`, the lane's daemon finds the landing in the repository's event log at its next
-connection and reports `claim N is gone from the coordinator; forgot it`, not a `merged` notice. The
-daemon copies the submission's notes to the landed commit once it reconnects and has fetched the
-landed commits; check with `git notes show <landed commit>`, and copy them by hand only if none is
-there (`git notes add`, in `CLAUDE.md`). A lane that was waiting (`--wait`) behind the settled claim
-was told, when the server stopped, that its queued wait was withdrawn; `--landed` may have granted
-that wait, and the daemon then adopts the claim and says so in its inbox. Use that claim, or `tessel
-release` it. A lane whose own claim request was still on the way when the connection dropped is
-answered by that request's reply for the same claim, not by an adopted one.
+not on main, or when neither git nor the lander's build has changed since its `Land`: the next
+`Prepare` then answers `already_merged` for work main already holds. Check git in `server.log`: no
+`git version changed` line since the doubt's `since`, and every `the lander's git` start line since
+then names the same version; check the build by no swap since then. A kept head exists only after
+such a change (LAND-DOUBTED-HEADS-KEPT), and then a rebase of work already on main can make a second
+copy or a conflict, so with kept heads answer `--not-landed` only when step 2 shows the journaled
+head is not on main, never when unsure. With no kept heads and nothing changed, use it when unsure
+too. If kept heads remain, the claim stays in doubt, `admin resolve` says so and prints
+`heads_left`, and the server's start asks about the next one; answer again to drop it (at most five
+answers in all). With none left it sends the claim back to `Prepare`, which answers `already_merged`
+if the work is on main after all, when nothing has changed. Both refuse while a server holds the
+store, and when the claim has no `Land` in flight. Then start the server. The answer is the one a
+`Reconcile` would have given: the core still applies its own rules. After `--landed`, the lane's
+daemon finds the landing in the repository's event log at its next connection and reports `claim N
+is gone from the coordinator; forgot it`, not a `merged` notice. The daemon copies the submission's
+notes to the landed commit once it reconnects and has fetched the landed commits; check with `git
+notes show <landed commit>`, and copy them by hand only if none is there (`git notes add`, in
+`CLAUDE.md`). A lane that was waiting (`--wait`) behind the settled claim was told, when the server
+stopped, that its queued wait was withdrawn; `--landed` may have granted that wait, and the daemon
+then adopts the claim and says so in its inbox. Use that claim, or `tessel release` it. A lane whose
+own claim request was still on the way when the connection dropped is answered by that request's
+reply for the same claim, not by an adopted one.
 
 A claim in doubt keeps at most four earlier heads. A `Prepare` of a sixth head (a fifth earlier one)
 waits, and while main stays at the base the claim goes round `Prepare` and its backoff and holds the

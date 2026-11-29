@@ -2487,7 +2487,12 @@ Lane B:
   WARN, and one that the doubt line lists the kept heads. Corrected 29 November by VOTE-3's runbook
   check (RUNBOOK-CHECK.md): with four kept heads a fifth head is tested and lands; only a sixth
   one's `Prepare` waits; the comment at `src/coordinator/merging/doubt.rs` ~76 has the same slip
-  (RESOLVE-DOCS-KEPT-HEADS).
+  (RESOLVE-DOCS-KEPT-HEADS). Widened 29 November by RESOLVE-DOCS-KEPT-HEADS' re-check (VOTE-1,
+  VOTE-2 in `~/tessel-orch-notes/2026-11-29/vote-resolve-docs-kept-heads/`): the doubt line
+  (`src/host/calls.rs` ~563) still tells the operator to answer `--not-landed` "when unsure", which
+  is unsafe once kept heads exist (`docs/dogfood.md`, "To settle it by hand"); and the
+  `--not-landed` help's "(git changed)" should also name a change of the lander's build. Done also:
+  the doubt line gives the condition the runbook gives.
 - [ ] **RESOLVE-DOCS-KEPT-HEADS** — S, `tessel-server` admin and CLI help (sensitive: a vote), docs
   only; from PR #154's STATE read and VOTE-3's runbook check (29 November). Since
   LAND-DOUBTED-HEADS-KEPT (`7784fed`) `admin resolve --landed` takes the journaled head or a kept
