@@ -553,8 +553,9 @@ To find the claim without the submitter, read `server.log` (`/var/log/tessel-ser
 leaves a doubt logs `the landing of claim N is in doubt since <epoch ms>`, names the `base` the
 `Land` leased and the `head` it journaled, and gives the command, with `--tenant` and `--repo`. The
 lander rebases, so the submitter's fork commit is never on main by its sha; the commit to look for
-is that journaled `head`, and any kept earlier heads (LAND-DOUBTED-HEADS-KEPT; the log line does not
-name them yet, the query in step 1 below does).
+is that journaled `head`, and any kept earlier heads (LAND-DOUBTED-HEADS-KEPT), which the doubt line
+lists after the journaled head (`with kept earlier heads ...`) and the query in step 1 below lists
+too.
 
 To settle it by hand, with the server stopped. Stop it and wait until it has exited:
 
@@ -687,9 +688,11 @@ same claim, not by an adopted one.
 
 A claim in doubt keeps at most four earlier heads. A `Prepare` of a sixth head (a fifth earlier one)
 waits, and while main stays at the base the claim goes round `Prepare` and its backoff and holds the
-merge queue, with no log line yet (KEPT-HEADS-CAP-WARN in `docs/ROADMAP.md`). A claim whose
-`Prepare` keeps waiting while it is in doubt needs an operator: read its kept heads with the query
-in step 1, check each as in step 2, and answer with `admin resolve`.
+merge queue. The server logs it once per claim and doubt, and once more after a restart, at WARN:
+`coordinator <repo>: claim N waits at the kept-heads cap (4 kept earlier heads: ...); its Prepare of
+a new head waits until main leaves the base or an operator settles the doubt with tessel-server
+admin resolve`. A claim whose `Prepare` keeps waiting while it is in doubt needs an operator: read
+its kept heads with the query in step 1, check each as in step 2, and answer with `admin resolve`.
 
 `--landed` also releases the closed races that waited for the head. Their trials are queued and
 run once the server is started, so the entrants hear the result then if they are connected. One that

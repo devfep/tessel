@@ -878,15 +878,14 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); KEPT-HEADS-CAP-WARN (lane A,
-building; a vote) and SIM-LAND-DOUBTED-OTHER-HEAD (lane B, building; a review), then
-LAND-MAINMOVED-UNREACHABLE (design); LANE-GATE-MUTANTS' other half (the orchestrator cites
-`BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which
-brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the
-deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of
-SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips
-R20, an M5 done check). Felix's Homebrew postgres trusts local connections on a world-writable
-socket; he closes it before the accounts move.
+**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); SIM-LAND-DOUBTED-OTHER-HEAD
+(lane B, building; a review), then LAND-MAINMOVED-UNREACHABLE (design); LANE-GATE-MUTANTS' other
+half (the orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH
+with the dogfood upgrade (which brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the
+doubted-head fixes to the deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the
+dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then
+P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local connections on
+a world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2471,9 +2470,16 @@ Lane B:
   `MAX_MAIN_MOVED` rejects (by VOTE-1's bound probe); a forgotten late head reaches that path, so
   while this row is open it can end in that rejection. Done: a unit test with two doubted heads, the
   earlier one landing late, answers `Landed` and fails without the change.
-- [ ] **KEPT-HEADS-CAP-WARN** — S, `src/coordinator` (the cap's wait, `prepared` in `merging.rs`)
-  and `src/host` (the doubt line), both sensitive: a vote; from LAND-DOUBTED-HEADS-KEPT's votes (29
-  November, VOTE-1, VOTE-2 and VOTE-3 in
+- [x] **KEPT-HEADS-CAP-WARN** (`a606400`..`47b0e20`, landed by the server 29 November, held and
+  approved on the vote; merge-path vote 3-0 "Yes with should-fixes" on `5aeb07c`, fix pass 1,
+  re-check 1 on `7680232` two "Yes with should-fixes" (voter 1: this runbook line, done in the STATE
+  record; voter 2: the level unpinned) and one "Yes", fix pass 2, voter 2's re-check 2 "Yes" on
+  `4db1e61`; `~/tessel-orch-notes/2026-11-29/vote-kept-heads-cap-warn/`; as built: a new host
+  `Output::Warn` that `tessel-server` logs at WARN, the cap line once per claim and doubt (again
+  after a restart), the doubt line listing kept heads and giving `--not-landed` only when the check
+  exits 1, and the `--not-landed` help naming a build change) — S, `src/coordinator` (the cap's
+  wait, `prepared` in `merging.rs`) and `src/host` (the doubt line), both sensitive: a vote; from
+  LAND-DOUBTED-HEADS-KEPT's votes (29 November, VOTE-1, VOTE-2 and VOTE-3 in
   `~/tessel-orch-notes/2026-11-29/vote-land-doubted-heads-kept/`). In that row's build a doubted
   claim keeps at most four earlier heads (`earlier_lands`); a `Prepare` of a sixth head (a fifth
   earlier one) waits, and while main stays at the base the claim loops `Prepare`, backoff, `Prepare`
