@@ -1320,6 +1320,65 @@ mod tests {
         assert_eq!(lander.head_generation.get(&copy.0), Some(&1));
     }
 
+    fn git_change_lander(seed: u64) -> (Lander, String, String) {
+        let mut lander = Lander::new().with_faults(seed);
+        let (base, head) = prepared_head(&mut lander, "fork");
+        (lander, base, head)
+    }
+
+    #[test]
+    fn the_git_changes_at_most_the_most_times_in_one_run() {
+        let seed = (0..30)
+            .find(|seed| git_change_mode(*seed))
+            .expect("a git-change seed");
+        let (mut lander, base, head) = git_change_lander(seed);
+        lander.plan(&call(2, land(&base, &head)), 0);
+        let mut most = 0;
+        for id in 3..400 {
+            lander.execute(&call(id, prepare("fork")));
+            most = most.max(lander.chaos.as_ref().map_or(0, |chaos| chaos.generation));
+        }
+        assert_eq!(most, MAX_GIT_CHANGES);
+    }
+
+    #[test]
+    fn five_to_nine_heads_are_left_in_doubt_and_one_is_counted_off_at_a_time() {
+        let mut left = BTreeSet::new();
+        for seed in (0..300).filter(|seed| git_change_mode(*seed)) {
+            let (mut lander, base, head) = git_change_lander(seed);
+            lander.plan(&call(2, land(&base, &head)), 0);
+            let chaos = lander.chaos.as_ref().expect("chaos");
+            if chaos.refused_heads.contains(&head) {
+                left.insert(chaos.refusals_left);
+            }
+        }
+        assert_eq!(left, BTreeSet::from([4, 5, 6, 7, 8]));
+    }
+
+    #[test]
+    fn the_git_is_changing_only_in_a_git_change_run_that_has_left_a_land_in_doubt() {
+        let git = (0..30)
+            .find(|seed| git_change_mode(*seed))
+            .expect("git seed");
+        let (mut lander, base, head) = git_change_lander(git);
+        let changing = |lander: &Lander| lander.chaos.as_ref().is_some_and(Chaos::changing_git);
+        assert!(!changing(&lander), "no Land has been left in doubt yet");
+        lander.plan(&call(2, land(&base, &head)), 0);
+        assert!(
+            changing(&lander),
+            "a head was left in doubt and more are to be"
+        );
+        lander.chaos.as_mut().expect("chaos").refusals_left = 0;
+        assert!(!changing(&lander), "none is left to refuse");
+
+        let plain = (0..30)
+            .find(|seed| doubt_mode(*seed) && !git_change_mode(*seed))
+            .expect("a doubt-mode seed whose git does not change");
+        let (mut lander, base, head) = git_change_lander(plain);
+        lander.plan(&call(2, land(&base, &head)), 0);
+        assert!(!lander.chaos.as_ref().is_some_and(Chaos::changing_git));
+    }
+
     #[test]
     fn nobody_else_moves_main_while_the_git_is_still_changing() {
         let (mut lander, base, head) = (0..400)

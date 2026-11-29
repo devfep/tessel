@@ -85,12 +85,8 @@ impl KeptObserver {
     fn compare(&mut self, now: &BTreeMap<String, Vec<String>>) {
         for (claim, heads) in now {
             let before = self.kept.get(claim).map_or(0, Vec::len);
-            if heads.len() > before {
-                self.sites.pair_kept += (heads.len() - before) as u64;
-            }
-            if heads.len() < before {
-                self.sites.pair_dropped += (before - heads.len()) as u64;
-            }
+            self.sites.pair_kept += heads.len().saturating_sub(before) as u64;
+            self.sites.pair_dropped += before.saturating_sub(heads.len()) as u64;
             self.ever_kept.extend(heads.iter().cloned());
             self.sites.most_kept_at_once = self.sites.most_kept_at_once.max(heads.len() as u64);
         }
