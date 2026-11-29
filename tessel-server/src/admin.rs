@@ -167,6 +167,13 @@ pub struct Resolved {
     pub heads_left: usize,
 }
 
+impl Resolved {
+    /// The operator's log line for what the answer did.
+    pub fn outcome_text(&self) -> &'static str {
+        "resolved the Land in doubt; start the server to go on"
+    }
+}
+
 /// Settle the `Land` of `claim` that is in doubt, offline: take the store directory's lock (so a
 /// running server refuses it), load the stored core, feed it the answer a `Reconcile` would have
 /// given (`Answer::Landed`: the head is on main, and the head given must be the journaled one;
@@ -435,6 +442,40 @@ mod resolve_tests {
         let claim = store_with_heads_in_doubt(&config, &id, &[SECOND, THIRD]);
         let done = resolve(&config, (None, None), (claim, &Answer::NotLanded), 5_000).unwrap();
         assert_eq!(done.heads_left, 2, "the promoted head and one kept head");
+    }
+
+    #[test]
+    fn a_wrong_head_is_refused_with_the_kept_heads_it_could_have_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = write_config(dir.path(), &[("acme", "demo")]);
+        let id = RepoId::new("acme", "demo").unwrap();
+        let claim = store_with_two_heads_in_doubt(&config, &id);
+        let other = Answer::Landed {
+            head: OLD.to_string(),
+        };
+        let refused = resolve(&config, (None, None), (claim, &other), 5_000).unwrap_err();
+        let text = refused.to_string();
+        assert!(text.contains(SECOND), "the journaled head: {text}");
+        assert!(text.contains(HEAD), "the kept head: {text}");
+    }
+
+    #[test]
+    fn a_doubt_with_heads_left_says_the_claim_stays_in_doubt() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = write_config(dir.path(), &[("acme", "demo")]);
+        let id = RepoId::new("acme", "demo").unwrap();
+        let claim = store_with_two_heads_in_doubt(&config, &id);
+        let answer = Answer::NotLanded;
+        let left = resolve(&config, (None, None), (claim, &answer), 5_000).unwrap();
+        assert_eq!(left.heads_left, 1);
+        assert!(
+            left.outcome_text().contains("stays in doubt"),
+            "{}",
+            left.outcome_text()
+        );
+        let done = resolve(&config, (None, None), (claim, &answer), 5_001).unwrap();
+        assert_eq!(done.heads_left, 0);
+        assert!(!done.outcome_text().contains("stays in doubt"));
     }
 
     #[test]
