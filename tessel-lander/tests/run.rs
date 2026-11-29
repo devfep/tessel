@@ -90,6 +90,7 @@ fn reports_the_exit_code_and_both_streams() {
 fn a_signal_has_no_exit_code_and_is_not_success() {
     let output = run(&sh("kill -9 $$")).expect("sh runs");
     assert_eq!(output.exit_code, None);
+    assert_eq!(output.signal, Some(9));
     assert!(!output.success());
 }
 
