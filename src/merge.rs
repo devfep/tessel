@@ -164,7 +164,7 @@ pub struct StepExit {
 pub enum RuleKind {
     /// The server has no lander configured, so nothing can land.
     NoLander,
-    /// The git host's rules protect main against this update.
+    /// The git host declined the update to main.
     ProtectedRef,
     /// The git host requires a check on main that has not passed.
     RequiredCheck,
@@ -181,7 +181,7 @@ fn refused_reason(kind: RuleKind) -> &'static str {
     match kind {
         RuleKind::NoLander => "this server has no lander configured; nothing can land until one is",
         RuleKind::ProtectedRef => {
-            "the git host's rules refused the update to main; an operator must look at the \
+            "the git host declined the update to main; an operator must look at the \
              server log"
         }
         RuleKind::RequiredCheck => {
@@ -1332,7 +1332,7 @@ mod tests {
             ),
             (
                 RuleKind::ProtectedRef,
-                "the git host's rules refused the update to main; an operator must look at the \
+                "the git host declined the update to main; an operator must look at the \
                  server log",
             ),
             (

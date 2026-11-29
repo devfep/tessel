@@ -7,6 +7,7 @@
 //! lander returns `Merged` only after it read main back and found the head on it.
 
 use tessel_coordinator::host::call::{CallAnswer, Refusal, TrialResult};
+use tessel_coordinator::merge::RuleKind;
 use tessel_coordinator::protocol::CommitId;
 use tessel_lander::outcome::{MergeOutcome, TrialOutcome, TrialReport};
 use tessel_lander::run::GitOutput;
@@ -126,9 +127,16 @@ pub fn land_answer(repo: &str, outcome: MergeOutcome) -> CallAnswer {
         }
         MergeOutcome::Clone { result } => infrastructure(repo, "clone", &git_note(&result)),
         MergeOutcome::GitFailed { result } => infrastructure(repo, "git", &git_note(&result)),
-        MergeOutcome::PushFailed { result, .. } | MergeOutcome::PushRefused { result, .. } => {
-            infrastructure(repo, "push", &git_note(&result))
+        // The host declined the push and main stayed at the base. Nothing says it will accept it
+        // later, and an unfenced Land rejects the work on this answer; a fenced one waits.
+        MergeOutcome::PushRefused { result, .. } => {
+            tracing::warn!(repo, note = %git_note(&result), "the git host declined the push to main");
+            refused(Refusal::Rule {
+                rule: RuleKind::ProtectedRef,
+                message: result.stderr.chars().take(MAX_LOGGED_CHARS).collect(),
+            })
         }
+        MergeOutcome::PushFailed { result, .. } => infrastructure(repo, "push", &git_note(&result)),
         // The rebase, the coverage check, the gate and the tests belong to `Prepare` and `Test`.
         MergeOutcome::AlreadyMerged { .. }
         | MergeOutcome::Conflict { .. }
@@ -179,7 +187,6 @@ pub fn trial_answer(report: &TrialReport) -> CallAnswer {
 
 #[cfg(test)]
 mod tests {
-    use tessel_coordinator::merge::RuleKind;
     use tessel_lander::outcome::StepOutcome;
 
     use super::*;
