@@ -67,6 +67,7 @@ fn each_prepare_checks_the_floor_and_a_change_of_version_is_reported_once() {
     let prepare =
         |repos: &Repos| repos.prepare(&ports, &commit, &whole_repo(), MergePolicy::Submission);
 
+    assert_eq!(repos.git().version().as_deref(), Some("git version 2.40.0"));
     prepare(&repos).expect("2.40 prepares");
     assert_eq!(
         repos.git().take_version_change(),
@@ -80,6 +81,7 @@ fn each_prepare_checks_the_floor_and_a_change_of_version_is_reported_once() {
         repos.git().take_version_change(),
         Some(change("git version 2.40.0", "git version 2.45.0"))
     );
+    assert_eq!(repos.git().version().as_deref(), Some("git version 2.45.0"));
     prepare(&repos).expect("2.45 prepares again");
     assert_eq!(repos.git().take_version_change(), None, "reported once");
 
