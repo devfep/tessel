@@ -54,9 +54,9 @@ a few seconds at 38 (`vote-lander-signal-all-sites/VOTE-1.md`); voters are now t
 -n vm.loadavg` right before each cargo call. A fourth, reported by the voter itself: voter 1 of
 HOST-EXPIRY-CLAIMS-CHECK read 21.56 (the 5-minute load 37.8), took the cargo lock in a separate
 command, and inside it ran seven cached test runs of about a second each without reading the load
-again (`vote-host-expiry-claims-check/VOTE-1.md` and its message); its runner now checks before each
-run. A fifth: lane B ran the clippy, lander and merge-library steps of LANDER-SIGNAL-ALL-SITES' fix
-pass by hand, outside its gate script's wait, at 51
+again (by its own message to the orchestrator; not in its VOTE-1.md); its runner now checks before
+each run. A fifth: lane B ran its gate steps for LANDER-SIGNAL-ALL-SITES' fix pass by hand, outside
+the gate script's wait, the lander step at 51 and the merge-library step at 22
 (`lane-b/lander-signal-all-sites/REPORT-FIX-1.md`); lanes now run only the gate script, and the
 orchestrator read 91 at 04:17 UTC. HOST-EXPIRY-CLAIMS-CHECK landed at 05:17 UTC as `2669bdd` (claim
 242, lane A, a fast-forward of `2c14be7` rebased onto `bc92504`, note kept), on a merge-path vote,
@@ -655,12 +655,14 @@ briefs in `~/tessel-orch-notes/2026-11-29/`):
   equal; `lane-a/host-expiry-claims-check/`). Its first submit, at 04:23 UTC, was approved and then
   refused at once ("the submitted commit is not on any branch of your fork"): the orchestrator had
   not pushed the rebased commit to lane A's fork. A refusal reaches only the lane's inbox, and the
-  orchestrator's landing script watched only `server.log`, so it held the cargo lock until 05:03 UTC
-  and stalled a voter. The orchestrator stopped the script, pushed `2669bdd` to the fork and
-  resubmitted at 05:10 UTC; the landing template now also stops when the claim loses its
-  `[submitted]` mark, and every submit pushes its exact commit to the fork first. The lane's daemon
-  still read the old coordinator head after the rebase; a claim in a new mode on the same file
-  (`edit-signature`) gave the fresh grant that moved it to `bc92504`.
+  orchestrator's landing script watched only `server.log`, so it held the cargo lock until the
+  orchestrator stopped it (the lock's owner file showed the voter holding it from 05:03:05 UTC) and
+  stalled a voter. The orchestrator stopped the script, pushed `2669bdd` to the fork and resubmitted
+  it (the lock taken at 05:06:52 UTC, the approval at 05:07:04); the landing template now also stops
+  when the claim loses its `[submitted]` mark, and refuses to submit a commit that `git ls-remote`
+  does not find on the lane's fork. The lane's daemon still read the old coordinator head after the
+  rebase; a claim in a new mode on the same file (`edit-signature`) gave the fresh grant that moved
+  it to `bc92504`.
 - NIGHTLY-MISSED-1128 (lane A, dispatched 05:25 UTC from `2669bdd`, branch task-nightly-missed-1128;
   an Opus review follows, or a vote if it touches the mutants baseline in `.cargo/`;
   `lane-a/nightly-missed-1128/`).
@@ -668,9 +670,9 @@ briefs in `~/tessel-orch-notes/2026-11-29/`):
   `e928f71`, `dcb5dcb`; merge-path vote on `dcb5dcb`: votes 1 "Yes" and 3 "Yes with should-fixes",
   vote 2 running; fix pass 1 `f1cb581` adds per-site tests for git_read.rs and staged.rs (each fails
   with the old `exit {:?}` form put back) and ran cargo-mutants on its tessel-server diff (12: 5
-  caught, 7 unviable, none missed), its gate steps run by hand at load 51; still owed: voter 3's
-  `tessel-server/src/landing/sudo.rs:258`, which prints `exit {:?}` for `ps`, and a gate run by the
-  script; then a re-check by the three voters and Linux CI before the submit;
+  caught, 7 unviable, none missed), its gate steps run by hand, the lander step at load 51; still
+  owed: voter 3's `tessel-server/src/landing/sudo.rs:258`, which prints `exit {:?}` for `ps`, and a
+  gate run by the script; then a re-check by the three voters and Linux CI before the submit;
   `lane-b/lander-signal-all-sites/`).
 - P1-CORE-RECONCILE's history, for the record: Opus REVIEW-1 "With changes" (a new top-level
   `ServerMsg::MergeDoubt` with no version bump, against invariant 13); Felix put that to a vote,
