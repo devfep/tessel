@@ -1219,6 +1219,17 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn the_clock_jumps_onto_the_next_due_item_and_that_item_is_delivered_there() {
+        let mut sim = Sim::new(HostConfig::default(), Variant::Correct);
+        let start = sim.now_ms();
+        sim.wake = None;
+        reply_due(start + 20, &mut sim);
+        sim.jump_to_wake();
+        assert_eq!(sim.now_ms(), start + 20);
+        assert!(sim.deliver_due(), "the item the clock jumped to is due");
+    }
+
+    #[test]
     fn a_run_counts_its_trials_and_its_merged_claims() {
         use crate::host::call::Request;
         use crate::protocol::{AgentId, CommitId};
