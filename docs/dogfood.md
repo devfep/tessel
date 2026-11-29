@@ -549,11 +549,12 @@ that as unknown, so with it this one does not happen). While a doubt holds the m
 reads no head and verifies no race: they wait for it.
 
 To find the claim without the submitter, read `server.log` (`/var/log/tessel-server.log` after the
-[move to the service accounts](#moving-to-the-service-accounts)): each `Land` or `Reconcile`
-that leaves a doubt logs `the landing of claim N is in doubt since <epoch ms>`, names the `base`
-the `Land` leased and the `head` it journaled, and gives the command, with `--tenant` and `--repo`.
-The lander rebases, so the submitter's fork commit is never on main by its sha; the commit to look
-for is that journaled `head`, and any kept earlier heads (LAND-DOUBTED-HEADS-KEPT).
+[move to the service accounts](#moving-to-the-service-accounts)): each `Land` or `Reconcile` that
+leaves a doubt logs `the landing of claim N is in doubt since <epoch ms>`, names the `base` the
+`Land` leased and the `head` it journaled, and gives the command, with `--tenant` and `--repo`. The
+lander rebases, so the submitter's fork commit is never on main by its sha; the commit to look for
+is that journaled `head`, and any kept earlier heads (LAND-DOUBTED-HEADS-KEPT; the log line does not
+name them yet, the query in step 1 below does).
 
 To settle it by hand, with the server stopped. Stop it and wait until it has exited:
 
