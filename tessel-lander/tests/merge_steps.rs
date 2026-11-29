@@ -100,6 +100,7 @@ enum GitStep {
     Show,
     Push,
     Ancestor,
+    Intact,
 }
 
 impl GitStep {
@@ -118,6 +119,7 @@ impl GitStep {
             GitStep::Show => "show",
             GitStep::Push => "push",
             GitStep::Ancestor => "ancestor",
+            GitStep::Intact => "intact",
         }
     }
 }
@@ -137,6 +139,7 @@ fn git_step(command: &GitCommand) -> GitStep {
         ("--quiet", GitStep::Exists),
         (" for-each-ref ", GitStep::Reachable),
         ("--is-ancestor", GitStep::Ancestor),
+        (" rev-list ", GitStep::Intact),
         (" merge-base ", GitStep::MergeBase),
         (" rebase ", GitStep::Rebase),
         ("--diff-filter=U", GitStep::Conflicts),
@@ -198,9 +201,12 @@ fn default_reply(step: GitStep) -> Reply {
         GitStep::Head => out(0, &format!("{}\n", head())),
         GitStep::Changed => out(0, "M\0src/a.ts\0"),
         GitStep::Show => out(0, VALID_GATE),
-        GitStep::Clone | GitStep::Fetch | GitStep::Rebase | GitStep::Conflicts | GitStep::Push => {
-            out(0, "")
-        }
+        GitStep::Clone
+        | GitStep::Fetch
+        | GitStep::Rebase
+        | GitStep::Conflicts
+        | GitStep::Push
+        | GitStep::Intact => out(0, ""),
         // The head is not an ancestor of main unless a test says it is.
         GitStep::Ancestor => exit(1),
     }
@@ -1242,6 +1248,62 @@ fn reports_push_failed_not_main_moved_when_the_push_fails_and_main_is_unchanged(
     };
     assert_eq!((failed_base, failed_head), (base(), head()));
     assert_eq!(result.exit_code, Some(128));
+}
+
+fn declined_line(src: &Sha, reference: &str) -> String {
+    format!("To remote\n!\t{src}:{reference}\t[remote rejected] (declined)\nDone\n")
+}
+
+fn declined_plan(stdout: &str) -> Plan {
+    Plan {
+        main_after_push: Some(base()),
+        ..Plan::new().git(GitStep::Push, out(1, stdout))
+    }
+}
+
+#[test]
+fn reports_push_refused_when_git_marks_the_push_to_main_rejected_and_main_is_at_the_base() {
+    let stdout = declined_line(&head(), "refs/heads/main");
+    let harness = Harness::new(declined_plan(&stdout));
+    let outcome = merge(&harness, &whole_repo());
+    assert!(
+        matches!(outcome, MergeOutcome::PushRefused { ref base, .. } if *base == self::base()),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn a_rejected_line_for_another_sha_or_another_ref_is_not_a_decline_of_this_push() {
+    for stdout in [
+        declined_line(&racer(), "refs/heads/main"),
+        declined_line(&head(), "refs/heads/other"),
+        declined_line(&head(), "refs/heads/main2"),
+        "!\tx:y\t[rejected] (stale info)\n".to_owned(),
+        format!("!\t{}:refs/heads/main\t[remote rejectedX]\n", head()),
+    ] {
+        let harness = Harness::new(declined_plan(&stdout));
+        let outcome = merge(&harness, &whole_repo());
+        assert!(
+            matches!(outcome, MergeOutcome::PushFailed { .. }),
+            "{stdout:?}: {outcome:?}"
+        );
+    }
+}
+
+#[test]
+fn a_decline_is_push_failed_when_the_workspace_has_lost_objects_of_the_head() {
+    let stdout = declined_line(&head(), "refs/heads/main");
+    let harness = Harness::new(Plan {
+        main_after_push: Some(base()),
+        ..Plan::new()
+            .git(GitStep::Push, out(1, &stdout))
+            .git(GitStep::Intact, exit(128))
+    });
+    let outcome = merge(&harness, &whole_repo());
+    assert!(
+        matches!(outcome, MergeOutcome::PushFailed { .. }),
+        "{outcome:?}"
+    );
 }
 
 #[test]
