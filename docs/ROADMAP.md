@@ -691,9 +691,12 @@ by 25 October; the coordinator denied lane A `src/merge.rs` and `docs/configurat
 lane B `src/coordinator/verifying.rs` (three times), each while the other lane held it, and the
 denied lane claimed the file after the holder landed or left it to a follow-up. In flight (votes and
 briefs in `~/tessel-orch-notes/2026-11-29/`):
-- REPLAY-COMMIT-BEFORE-PAGE-DOC (lane A, dispatched 07:40 UTC, branch
-  task-replay-commit-before-page-doc from `bf153e6`; doc comments in `src/host/mod.rs`; merge path:
-  a vote follows; `lane-a/replay-commit-before-page-doc/`).
+- REPLAY-COMMIT-BEFORE-PAGE-DOC (lane A, claim 248, `353bce3` on `bf153e6`, doc comments only in
+  `src/host/mod.rs`: `Output::Commit` and `Output::ReadEvents` now say the host never buffers an
+  event below a replay's `from_seq`, whatever order an adapter answers in, and name
+  `host_live_events_below_the_start_of_a_replay_are_never_buffered`; gate green, host 173; a
+  merge-path vote of three runs; `lane-a/replay-commit-before-page-doc/`,
+  `vote-replay-commit-before-page-doc/`).
 - TESTKIT-CLOSED-SENDS (lane B, claim 247, `40ea7b3` on `8813902`, tests only in
   `src/host/tests.rs`; the lane found one test with the gap,
   `host_a_deferred_withdrawal_runs_before_a_release_queued_earlier`, and ends it and the two expiry
@@ -779,11 +782,12 @@ commits use his GitHub noreply address.
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); TESTKIT-CLOSED-SENDS (lane B, in
-its vote) and REPLAY-COMMIT-BEFORE-PAGE-DOC (lane A, running), both `src/host`, merge path: votes;
-LANE-GATE-MUTANTS; GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE; TESSEL-ON-PATH; CLAIM-LEASE-LAPSE's
-code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once
-claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres
-trusts local connections on a world-writable socket; he closes it before the accounts move.
+its vote) and REPLAY-COMMIT-BEFORE-PAGE-DOC (lane A, in its vote), both `src/host`, merge path:
+votes; LANE-GATE-MUTANTS; GIT-VERSION-IN-DOUBT; DAEMON-INTENT-UPDATE; TESSEL-ON-PATH;
+CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and
+RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check).
+Felix's Homebrew postgres trusts local connections on a world-writable socket; he closes it before
+the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
