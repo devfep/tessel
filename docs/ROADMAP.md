@@ -879,14 +879,13 @@ commits use his GitHub noreply address.
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); RESOLVE-DOCS-KEPT-HEADS (lane A;
-a vote), KEPT-HEADS-CAP-WARN (merge path: a vote), DAEMON-INTENT-MCP and
-SIM-LAND-DOUBTED-OTHER-HEAD; LANE-GATE-MUTANTS' other half (the orchestrator cites
-`BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which
-brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the
-deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of
-SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips
-R20, an M5 done check). Felix's Homebrew postgres trusts local connections on a world-writable
-socket; he closes it before the accounts move.
+a vote), KEPT-HEADS-CAP-WARN (merge path: a vote) and SIM-LAND-DOUBTED-OTHER-HEAD;
+LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote
+question); TESSEL-ON-PATH with the dogfood upgrade (which brings LANDER-WORKFLOW-SCOPE, `tessel
+intent`, the git floor and the doubted-head fixes to the deployed build); CLAIM-LEASE-LAPSE's code
+on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim
+153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts
+local connections on a world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2487,7 +2486,12 @@ Lane B:
   WARN, and one that the doubt line lists the kept heads. Corrected 29 November by VOTE-3's runbook
   check (RUNBOOK-CHECK.md): with four kept heads a fifth head is tested and lands; only a sixth
   one's `Prepare` waits; the comment at `src/coordinator/merging/doubt.rs` ~76 has the same slip
-  (RESOLVE-DOCS-KEPT-HEADS).
+  (RESOLVE-DOCS-KEPT-HEADS). Widened 29 November by RESOLVE-DOCS-KEPT-HEADS' re-check (VOTE-1,
+  VOTE-2 in `~/tessel-orch-notes/2026-11-29/vote-resolve-docs-kept-heads/`): the doubt line
+  (`src/host/calls.rs` ~563) still tells the operator to answer `--not-landed` "when unsure", which
+  is unsafe once kept heads exist (`docs/dogfood.md`, "To settle it by hand"); and the
+  `--not-landed` help's "(git changed)" should also name a change of the lander's build. Done also:
+  the doubt line gives the condition the runbook gives.
 - [ ] **RESOLVE-DOCS-KEPT-HEADS** — S, `tessel-server` admin and CLI help (sensitive: a vote), docs
   only; from PR #154's STATE read and VOTE-3's runbook check (29 November). Since
   LAND-DOUBTED-HEADS-KEPT (`7784fed`) `admin resolve --landed` takes the journaled head or a kept
@@ -2571,10 +2575,15 @@ Lane B:
   the daemon runs, and `tessel stop` releases every claim, so a lane on its second task carries the
   intent in its notes by hand. Let a running daemon take a new intent without releasing claims.
   Done: `tessel status` shows the new intent and the claims stay held.
-- [ ] **DAEMON-INTENT-MCP** — S, CLI; from DAEMON-INTENT-UPDATE's review (29 November). `tessel
-  intent` has no MCP tool (`tessel-cli/tests/mcp.rs` pins seven), so an agent that reaches tessel
-  only through MCP cannot change its intent. Add the tool with the same refusal while a claim is
-  open. Done: the MCP tool list includes it and a test drives it.
+- [x] **DAEMON-INTENT-MCP** (`58f9674`..`15c0408`, landed by the server 29 November, held for a
+  changed signature and approved on the review; Opus REVIEW-1 "Yes with should-fixes", two nits
+  fixed, re-check 1 "Yes"; `~/tessel-orch-notes/2026-11-29/lane-b/daemon-intent-mcp/`; as built:
+  `tessel_intent` takes `summary` and an optional `task` and calls the CLI's intent command, with
+  its refusal while a claim is open or waits; the tool lists in `docs/configuration.md` and
+  `skills/tessel/SKILL.md` name it) — S, CLI; from DAEMON-INTENT-UPDATE's review (29 November).
+  `tessel intent` has no MCP tool (`tessel-cli/tests/mcp.rs` pins seven), so an agent that reaches
+  tessel only through MCP cannot change its intent. Add the tool with the same refusal while a claim
+  is open. Done: the MCP tool list includes it and a test drives it.
 - [x] **REPLAY-COMMIT-BEFORE-PAGE-DOC** (`1209a4a`..`843fa37`, landed by the server 29 November;
   merge-path vote, re-check 3-0 "Yes" on `bf71bbd`;
   `~/tessel-orch-notes/2026-11-29/vote-replay-commit-before-page-doc/`) — S; from
