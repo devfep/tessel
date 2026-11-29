@@ -2534,3 +2534,182 @@ fn the_operator_resolves_a_reconcile_that_waits_at_once() {
         "the operator's answer applies before the backoff ends"
     );
 }
+
+// ---- the earlier heads of one doubt ----
+
+/// A doubt of `(OLD, HEAD)`, then a `Prepare` of the same base and `MOVED` that was tested and
+/// landed and is in doubt too: `HEAD` is the earlier head, `MOVED` the doubted one, and the
+/// `Reconcile` of `(OLD, MOVED)` is due.
+fn two_doubted_heads() -> (Coordinator, ClaimId, MergeDispatch) {
+    let (mut c, claim, _, prepare) = doubted_prepare();
+    let test = next_after(&mut c, &prepare, &prepared_other_head());
+    let land = next_after(&mut c, &test, &MergeOutcome::Tested {});
+    c.merge_outcome(land.id, &MergeOutcome::ServiceUnavailable, NOW + 20_000);
+    let reconcile = due_reconcile(&mut c, claim);
+    assert_eq!(stage_pair(&reconcile), (commit(OLD), commit(MOVED)));
+    (c, claim, reconcile)
+}
+
+fn kept(c: &Coordinator, claim: ClaimId) -> Vec<(CommitId, CommitId)> {
+    work(c, claim).earlier_lands.clone()
+}
+
+fn at_main(sha: &str) -> Reconciliation {
+    Reconciliation::NotLanded {
+        main: Some(commit(sha)),
+    }
+}
+
+#[test]
+fn a_later_head_in_the_same_doubt_keeps_the_earlier_one() {
+    let (c, claim, _) = two_doubted_heads();
+    assert_eq!(
+        work(&c, claim).doubted_land,
+        Some((commit(OLD), commit(MOVED)))
+    );
+    assert_eq!(kept(&c, claim), vec![(commit(OLD), commit(HEAD))]);
+}
+
+#[test]
+fn the_earlier_head_landing_late_is_found_before_the_doubt_ends() {
+    let (mut c, claim, reconcile) = two_doubted_heads();
+    let effects = c.reconcile_outcome(reconcile.id, &at_main(HEAD), NOW + 30_000);
+    assert!(!rejected(&effects));
+    assert_eq!(
+        doubt_notices(&effects),
+        vec![],
+        "the doubt is not ended unasked"
+    );
+    assert_eq!(work(&c, claim).moved, 0);
+    let earlier = due_reconcile(&mut c, claim);
+    assert_eq!(stage_pair(&earlier), (commit(OLD), commit(HEAD)));
+    let effects = c.reconcile_outcome(earlier.id, &Reconciliation::Landed, NOW + 30_001);
+    assert_eq!(
+        merged_span(&effects),
+        Some((Some(commit(OLD)), commit(HEAD)))
+    );
+}
+
+#[test]
+fn every_kept_head_not_on_main_ends_the_doubt_with_one_move() {
+    let (mut c, claim, reconcile) = two_doubted_heads();
+    c.reconcile_outcome(reconcile.id, &at_main(HEAD), NOW + 30_000);
+    let earlier = due_reconcile(&mut c, claim);
+    let effects = c.reconcile_outcome(earlier.id, &at_main(HEAD), NOW + 30_001);
+    assert_eq!(doubt_notices(&effects), vec![(claim, None)]);
+    let work = work(&c, claim);
+    assert_eq!((work.in_doubt, work.moved), (false, 1));
+    assert_eq!(
+        (work.doubted_land.clone(), work.earlier_lands.clone()),
+        (None, vec![])
+    );
+}
+
+#[test]
+fn a_prepare_of_an_earlier_head_goes_straight_to_land() {
+    let (mut c, claim, reconcile) = two_doubted_heads();
+    c.reconcile_outcome(reconcile.id, &at_main(OLD), NOW + 30_000);
+    let again = c
+        .begin_merge(NOW + 30_000)
+        .expect("the current Land goes out again");
+    assert_eq!(
+        stage_pair(&again),
+        (commit(OLD), commit(MOVED)),
+        "not the old Land"
+    );
+    c.merge_outcome(again.id, &MergeOutcome::CandidateMissing {}, NOW + 30_001);
+    let prepare = c
+        .begin_merge(retry_at(&c, claim))
+        .expect("a Prepare is due");
+    let land = next_after(&mut c, &prepare, &prepared());
+    let pair = MergeStage::Land {
+        base: commit(OLD),
+        head: commit(HEAD),
+    };
+    assert_eq!(
+        land.stage, pair,
+        "that head passed its Test at its own Land"
+    );
+}
+
+#[test]
+fn a_reconcile_of_an_earlier_head_that_cannot_answer_asks_the_same_pair_again() {
+    let (mut c, claim, reconcile) = two_doubted_heads();
+    c.reconcile_outcome(reconcile.id, &at_main(HEAD), NOW + 30_000);
+    let earlier = due_reconcile(&mut c, claim);
+    c.reconcile_outcome(earlier.id, &Reconciliation::Unknown, NOW + 30_001);
+    let again = due_reconcile(&mut c, claim);
+    assert_eq!(stage_pair(&again), (commit(OLD), commit(HEAD)));
+    assert_eq!(
+        work(&c, claim).doubted_land,
+        Some((commit(OLD), commit(MOVED)))
+    );
+    assert_eq!(kept(&c, claim), vec![(commit(OLD), commit(HEAD))]);
+}
+
+#[test]
+fn the_operators_not_landed_reconciles_the_kept_heads_and_a_second_one_drops_one() {
+    let (mut c, claim, _) = two_doubted_heads();
+    let effects = c
+        .resolve_doubt(claim, false, NOW + 40_000)
+        .expect("in doubt");
+    assert_eq!(
+        doubt_notices(&effects),
+        vec![],
+        "a kept head is still to ask about"
+    );
+    assert_eq!(c.journaled_land(claim), Some((commit(OLD), commit(HEAD))));
+    assert!(work(&c, claim).in_doubt);
+    let asked = due_reconcile(&mut c, claim);
+    c.reconcile_outcome(asked.id, &Reconciliation::Unknown, NOW + 40_001);
+    let effects = c
+        .resolve_doubt(claim, false, NOW + 40_002)
+        .expect("in doubt");
+    assert_eq!(doubt_notices(&effects), vec![(claim, None)], "none is left");
+    assert!(!work(&c, claim).in_doubt);
+}
+
+#[test]
+fn a_full_list_of_kept_heads_makes_a_prepare_of_a_new_head_wait() {
+    let (mut c, claim, reconcile) = two_doubted_heads();
+    c.reconcile_outcome(reconcile.id, &at_main(OLD), NOW + 30_000);
+    let again = c
+        .begin_merge(NOW + 30_000)
+        .expect("the current Land goes out again");
+    c.merge_outcome(again.id, &MergeOutcome::CandidateMissing {}, NOW + 30_001);
+    let fillers: Vec<_> = (1..=3)
+        .map(|n| (commit(OLD), commit(&format!("{n:040}"))))
+        .collect();
+    let held = c
+        .state
+        .claims
+        .get_mut(&claim.0)
+        .and_then(|held| held.work.as_mut());
+    held.expect("submitted").earlier_lands.extend(fillers);
+    assert_eq!(kept(&c, claim).len(), 4);
+    let prepare = c
+        .begin_merge(retry_at(&c, claim))
+        .expect("a Prepare is due");
+    let new_head = MergeOutcome::Prepared {
+        base: commit(OLD),
+        head: commit(&format!("{:040}", 9)),
+    };
+    let effects = c.merge_outcome(prepare.id, &new_head, NOW + 60_000);
+    assert!(!rejected(&effects));
+    let next = c.begin_merge(retry_at(&c, claim)).expect("goes on");
+    assert_eq!(next.stage, MergeStage::Prepare, "no Test of a fifth head");
+    assert_eq!(kept(&c, claim).len(), 4, "nothing is dropped");
+}
+
+#[test]
+fn no_kept_head_is_written_when_there_is_none_and_one_reads_back() {
+    let (c, _, _) = two_doubted_heads();
+    let json = serde_json::to_string(&c).unwrap();
+    assert!(json.contains("earlier_lands"));
+    let back: Coordinator = serde_json::from_str(&json).unwrap();
+    assert_eq!(serde_json::to_string(&back).unwrap(), json);
+    let (plain, _, _) = in_doubt_after_unknown();
+    assert!(!serde_json::to_string(&plain)
+        .unwrap()
+        .contains("earlier_lands"));
+}

@@ -206,6 +206,11 @@ struct Submission {
     /// there is no late `Land` to fence, so a refusal rejects as it did.
     #[serde(default)]
     doubted_land: Option<(CommitId, CommitId)>,
+    /// The pairs of the earlier `Land`s of this doubt that `doubted_land` replaced: each leased
+    /// the same base and its late copy may still land its head, so each is asked about before the
+    /// doubt ends. Not stored when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    earlier_lands: Vec<(CommitId, CommitId)>,
     /// The submission's decision record, which the lander writes into the merge's evidence
     /// record. `None` for a race entry and for a submission stored before this field existed: the
     /// record then says it was not supplied. Free text in it is the agent's, untrusted.
@@ -237,6 +242,7 @@ impl Submission {
             unanswered_from: None,
             in_doubt: false,
             doubted_land: None,
+            earlier_lands: Vec::new(),
             decisions: None,
             review: None,
         }
