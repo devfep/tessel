@@ -2706,6 +2706,7 @@ fn a_full_list_of_kept_heads_makes_a_prepare_of_a_new_head_wait() {
     let next = c.begin_merge(retry_at(&c, claim)).expect("goes on");
     assert_eq!(next.stage, MergeStage::Prepare, "no Test of a sixth head");
     assert!(c.waits_at_kept_cap(claim), "a Prepare waits at the cap");
+    assert!(!c.waits_at_kept_cap(ClaimId(99)), "another claim does not");
     assert_eq!(kept(&c, claim).len(), 4, "nothing is dropped");
 }
 
@@ -2889,5 +2890,19 @@ fn a_doubt_below_the_cap_or_not_at_prepare_does_not_wait_at_the_cap() {
     assert!(
         !c.waits_at_kept_cap(claim),
         "at Prepare, but the list is not full"
+    );
+    let held = c
+        .state
+        .claims
+        .get_mut(&claim.0)
+        .and_then(|held| held.work.as_mut());
+    held.expect("submitted").earlier_lands.extend([
+        (commit(OLD), commit(&format!("{:040}", 1))),
+        (commit(OLD), commit(&format!("{:040}", 2))),
+    ]);
+    assert_eq!(kept(&c, claim).len(), 3);
+    assert!(
+        !c.waits_at_kept_cap(claim),
+        "three kept at Prepare is below the cap"
     );
 }

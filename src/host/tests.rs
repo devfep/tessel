@@ -2837,8 +2837,8 @@ fn host_the_doubt_line_lists_the_kept_heads_and_the_runbooks_condition() {
     for part in [
         "journaled head h2",
         "kept earlier heads new, h1",
-        "only when that check shows the head is not on main",
-        "--landed that head",
+        "only when that check exits 1 (for exit 128 see docs/dogfood.md",
+        "--landed that kept head",
     ] {
         assert!(line.contains(part), "{part:?} missing from {line}");
     }
@@ -2906,11 +2906,11 @@ fn host_a_prepare_waiting_at_the_kept_heads_cap_warns_once_per_claim() {
             merge_call_out(&kit)
         };
         assert!(matches!(prepare.request, Request::Prepare { .. }), "{pass}");
-        let fifth = CallAnswer::Prepared {
+        let new_head = CallAnswer::Prepared {
             base: CommitId("old".into()),
             head: CommitId(format!("x{pass}")),
         };
-        kit.reply(prepare.id, fifth);
+        kit.reply(prepare.id, new_head);
         kit.settle();
         if pass == 1 {
             let test = merge_call_out(&kit);

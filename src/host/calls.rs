@@ -530,7 +530,7 @@ impl Host {
     /// logs a warning, once per claim: it loops with the next backoff and holds the merge queue.
     fn doubt_log(&mut self, refusal: Option<&str>, answered_a_prepare: bool) -> Vec<Output> {
         let Some(doubt) = self.slot.merge_in_doubt() else {
-            self.cap_warned = None;
+            cap_warn_due(&mut self.cap_warned, None, false);
             return Vec::new();
         };
         let Some((base, head)) = self.slot.journaled_land(doubt.claim) else {
@@ -539,13 +539,10 @@ impl Host {
         let kept = self.slot.kept_lands(doubt.claim);
         let line = doubt_line(&self.config.repo, &doubt, (&base, &head), (&kept, refusal));
         let mut lines = vec![Output::Log { line }];
-        let warn = answered_a_prepare
-            && self.cap_warned != Some(doubt.claim)
-            && self.slot.waits_at_kept_cap(doubt.claim);
-        if warn {
-            self.cap_warned = Some(doubt.claim);
+        let waits = answered_a_prepare && self.slot.waits_at_kept_cap(doubt.claim);
+        if cap_warn_due(&mut self.cap_warned, Some(doubt.claim), waits) {
             let line = cap_warning(&self.config.repo, doubt.claim, &kept);
-            lines.push(Output::Log { line });
+            lines.push(Output::Warn { line });
         }
         lines
     }
@@ -577,7 +574,7 @@ fn doubt_line(
         )
     } else {
         let heads = kept_heads(kept);
-        let landed = "; a kept earlier head that is on main takes --landed that head";
+        let landed = ", or --landed that kept head if it is the one on main";
         (format!(", with kept earlier heads {heads}"), landed, "")
     };
     let named = repo
@@ -590,10 +587,25 @@ fn doubt_line(
          its Land leased base {base} and journaled head {head}{kept_clause}. With the server \
          stopped, settle it by hand with: tessel-server admin resolve {claim} --landed {head} \
          {named}--config <the server's configuration file> if `git merge-base --is-ancestor \
-         {head} origin/main` succeeds in a fetched checkout of the trunk{kept_landed}, and with \
-         --not-landed in place of `--landed {head}` only when that check shows the head is not \
-         on main{unsure}{refused}"
+         {head} origin/main` succeeds in a fetched checkout of the trunk{kept_landed}; use \
+         --not-landed in place of `--landed {head}` only when that check exits 1 (for exit 128 \
+         see docs/dogfood.md, 'To settle it by hand'){unsure}{refused}"
     )
+}
+
+/// Whether the cap warning is due now, and what `warned` (the claim already warned of) becomes:
+/// no claim in doubt forgets it, so a later doubt of the same claim warns again; a call that does
+/// not wait at the cap leaves it, so the next wait of the same doubt stays quiet.
+fn cap_warn_due(warned: &mut Option<ClaimId>, doubt: Option<ClaimId>, waits: bool) -> bool {
+    let Some(claim) = doubt else {
+        *warned = None;
+        return false;
+    };
+    if !waits || *warned == Some(claim) {
+        return false;
+    }
+    *warned = Some(claim);
+    true
 }
 
 /// The heads of the kept earlier `Land`s, as the core holds them (commit ids, not free text).
@@ -606,7 +618,7 @@ fn kept_heads(kept: &[(CommitId, CommitId)]) -> String {
 fn cap_warning(repo: &str, claim: ClaimId, kept: &[(CommitId, CommitId)]) -> String {
     let (claim, count, heads) = (claim.0, kept.len(), kept_heads(kept));
     format!(
-        "coordinator {repo}: WARN: claim {claim} waits at the kept-heads cap ({count} kept \
+        "coordinator {repo}: claim {claim} waits at the kept-heads cap ({count} kept \
          earlier heads: {heads}); its Prepare of a new head waits until main leaves the base or \
          an operator settles the doubt with tessel-server admin resolve"
     )
@@ -645,6 +657,38 @@ mod tests {
         ] {
             assert!(line.contains(part), "{part:?} missing from {line}");
         }
+    }
+
+    #[test]
+    fn the_cap_warning_is_due_once_per_doubt_of_a_claim() {
+        let mut warned = None;
+        let claim = Some(ClaimId(1));
+        assert!(!cap_warn_due(&mut warned, claim, false), "no wait yet");
+        assert!(
+            cap_warn_due(&mut warned, claim, true),
+            "the first wait warns"
+        );
+        assert!(
+            !cap_warn_due(&mut warned, claim, false),
+            "a call that does not wait"
+        );
+        assert!(
+            !cap_warn_due(&mut warned, claim, true),
+            "the next wait stays quiet"
+        );
+        assert!(!cap_warn_due(&mut warned, claim, true), "and the one after");
+        assert!(
+            !cap_warn_due(&mut warned, None, true),
+            "no doubt, no warning"
+        );
+        assert!(
+            cap_warn_due(&mut warned, claim, true),
+            "a new doubt warns again"
+        );
+        assert!(
+            cap_warn_due(&mut warned, Some(ClaimId(2)), true),
+            "another claim"
+        );
     }
 
     fn merge_dispatch(stage: MergeStage) -> MergeDispatch {
