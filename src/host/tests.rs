@@ -2771,6 +2771,157 @@ fn host_unknown_from_a_land_is_reconciled_after_a_backoff_and_a_land_sent_again_
     assert_eq!(state(&kit)["head"], json!("new"));
 }
 
+/// A claim whose `Land` of `new` is in doubt, then `rounds` more `Land`s of other heads (`h1`,
+/// `h2`, ...) in the same doubt: each leaves the head before it kept. Ends with the last `Land`
+/// answered `Unknown`.
+fn doubt_with_later_lands(kit: &mut Testkit, rounds: usize) {
+    submitted(kit);
+    wake(kit);
+    let land = merge_call_out_after(kit);
+    kit.reply(land.id, CallAnswer::Unknown);
+    kit.settle();
+    for round in 1..=rounds {
+        let head = format!("h{round}");
+        let prepare = prepare_after_a_resent_land(kit);
+        let other = CallAnswer::Prepared {
+            base: CommitId("old".into()),
+            head: CommitId(head),
+        };
+        kit.reply(prepare.id, other);
+        kit.settle();
+        let test = merge_call_out(kit);
+        kit.reply(test.id, CallAnswer::Tested);
+        kit.settle();
+        let land = merge_call_out(kit);
+        kit.reply(land.id, CallAnswer::Unknown);
+        kit.settle();
+    }
+}
+
+/// The doubt's `Reconcile` finds main at the base, the `Land` goes out again and its candidate is
+/// gone: the next `Prepare` is out.
+fn prepare_after_a_resent_land(kit: &mut Testkit) -> Call {
+    kit.advance(90_000);
+    wake(kit);
+    let reconcile = merge_call_out(kit);
+    assert!(matches!(reconcile.request, Request::Reconcile { .. }));
+    kit.reply(reconcile.id, reconciled("old", false));
+    kit.settle();
+    let again = merge_call_out(kit);
+    kit.reply(again.id, CallAnswer::CandidateMissing);
+    kit.settle();
+    kit.advance(90_000);
+    wake(kit);
+    let prepare = merge_call_out(kit);
+    assert!(
+        matches!(prepare.request, Request::Prepare { .. }),
+        "{prepare:?}"
+    );
+    prepare
+}
+
+fn last_doubt_line(kit: &Testkit) -> String {
+    let lines = kit.logs().iter().rev();
+    let found = lines.into_iter().find(|line| line.contains("is in doubt"));
+    found
+        .unwrap_or_else(|| panic!("no doubt line in {:?}", kit.logs()))
+        .clone()
+}
+
+#[test]
+fn host_the_doubt_line_lists_the_kept_heads_and_the_runbooks_condition() {
+    let mut kit = kit();
+    doubt_with_later_lands(&mut kit, 2);
+    let line = last_doubt_line(&kit);
+    for part in [
+        "journaled head h2",
+        "kept earlier heads new, h1",
+        "only when that check shows the head is not on main",
+        "--landed that head",
+    ] {
+        assert!(line.contains(part), "{part:?} missing from {line}");
+    }
+    assert!(
+        !line.contains("when unsure"),
+        "git changed, so unsure is not enough: {line}"
+    );
+}
+
+#[test]
+fn host_the_doubt_line_without_kept_heads_keeps_the_unsure_case_with_its_condition() {
+    let mut kit = kit();
+    submitted(&mut kit);
+    wake(&mut kit);
+    let land = merge_call_out_after(&mut kit);
+    kit.reply(land.id, CallAnswer::Unknown);
+    kit.settle();
+    let line = last_doubt_line(&kit);
+    for part in [
+        "when unsure and neither git nor the lander's build has changed since its Land",
+        "--not-landed",
+    ] {
+        assert!(line.contains(part), "{part:?} missing from {line}");
+    }
+    assert!(!line.contains("kept earlier heads"), "{line}");
+}
+
+/// The warning that a doubted claim's `Prepare` waits at the cap of kept heads.
+fn cap_warnings(kit: &Testkit) -> Vec<String> {
+    let lines = kit.logs().iter();
+    lines
+        .filter(|line| line.contains("kept-heads cap"))
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn host_a_prepare_waiting_at_the_kept_heads_cap_warns_once_per_claim() {
+    let mut kit = kit();
+    doubt_with_later_lands(&mut kit, 3);
+    assert_eq!(
+        cap_warnings(&kit),
+        Vec::<String>::new(),
+        "three kept is not the wait"
+    );
+    for pass in 1..=3 {
+        let prepare = if pass <= 2 {
+            prepare_after_a_resent_land(&mut kit)
+        } else {
+            kit.advance(90_000);
+            wake(&mut kit);
+            merge_call_out(&kit)
+        };
+        assert!(matches!(prepare.request, Request::Prepare { .. }), "{pass}");
+        let fifth = CallAnswer::Prepared {
+            base: CommitId("old".into()),
+            head: CommitId(format!("x{pass}")),
+        };
+        kit.reply(prepare.id, fifth);
+        kit.settle();
+        if pass == 1 {
+            let test = merge_call_out(&kit);
+            assert!(
+                matches!(test.request, Request::Test { .. }),
+                "a fifth head is tested"
+            );
+            kit.reply(test.id, CallAnswer::Tested);
+            kit.settle();
+            let land = merge_call_out(&kit);
+            kit.reply(land.id, CallAnswer::Unknown);
+            kit.settle();
+        }
+    }
+    let warned = cap_warnings(&kit);
+    assert_eq!(warned.len(), 1, "once, not on every pass: {warned:?}");
+    for part in ["WARN", "claim 1", "new", "h1", "h2", "h3"] {
+        assert!(
+            warned[0].contains(part),
+            "{part:?} missing from {}",
+            warned[0]
+        );
+    }
+}
+
 #[test]
 fn host_a_refused_prepare_in_doubt_logs_why_with_the_doubt_line_on_every_pass() {
     let mut kit = kit();
