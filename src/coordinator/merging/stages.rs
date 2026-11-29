@@ -1362,6 +1362,7 @@ fn a_prepare_on_another_base_asks_whether_the_doubted_head_landed_before_the_dou
     assert!(!rejected(&effects));
     assert_eq!(doubt_notices(&effects), vec![], "the doubt is not ended");
     assert!(work(&c, claim).in_doubt);
+    let moved_before = work(&c, claim).moved;
     let reconcile = due_reconcile(&mut c, claim);
     assert_eq!(reconcile.stage, the_doubted_head());
     let at_moved = Reconciliation::NotLanded {
@@ -1370,6 +1371,26 @@ fn a_prepare_on_another_base_asks_whether_the_doubted_head_landed_before_the_dou
     let effects = c.reconcile_outcome(reconcile.id, &at_moved, NOW + 20_001);
     assert_eq!(doubt_notices(&effects), vec![(claim, None)], "now it ends");
     assert!(!work(&c, claim).in_doubt);
+    assert_eq!(
+        work(&c, claim).moved,
+        moved_before + 1,
+        "the move is counted once"
+    );
+}
+
+#[test]
+fn a_prepare_onto_the_doubted_head_reconciles_it_and_the_work_merges_with_it() {
+    let (mut c, claim, _, prepare) = doubted_prepare();
+    let onto_doubted_head = MergeOutcome::Prepared {
+        base: commit(HEAD),
+        head: commit(MOVED),
+    };
+    let effects = c.merge_outcome(prepare.id, &onto_doubted_head, NOW + 20_000);
+    assert_eq!(doubt_notices(&effects), vec![], "the doubt is not ended");
+    let reconcile = due_reconcile(&mut c, claim);
+    assert_eq!(reconcile.stage, the_doubted_head());
+    let effects = c.reconcile_outcome(reconcile.id, &Reconciliation::Landed, NOW + 20_001);
+    assert_eq!(merged_span(&effects).map(|span| span.1), Some(commit(HEAD)));
 }
 
 #[test]
@@ -1521,11 +1542,12 @@ fn doubt_ended_by_a_prepare_elsewhere(
 
 fn next_after_prepare(
     c: &mut Coordinator,
+    claim: ClaimId,
     prepare: &MergeDispatch,
     outcome: &MergeOutcome,
 ) -> MergeDispatch {
     assert_eq!(prepare.stage, MergeStage::Prepare);
-    let at = retry_at_or(c, ClaimId(1));
+    let at = retry_at_or(c, claim);
     c.merge_outcome(prepare.id, outcome, at);
     c.begin_merge(at).expect("tested again")
 }
@@ -1547,7 +1569,7 @@ fn a_prepare_on_another_base_ends_the_doubt_and_the_bound_applies_again() {
     assert_eq!((work.in_doubt, work.unanswered_from.clone()), (false, None));
     assert_eq!(work.doubted_land, None);
     assert_eq!(c.merge_in_doubt(), None);
-    let mut test = next_after_prepare(&mut c, &prepare_again, &elsewhere);
+    let mut test = next_after_prepare(&mut c, claim, &prepare_again, &elsewhere);
     assert!(matches!(test.stage, MergeStage::Test { .. }));
     let mut now = NOW + 20_001;
     for failure in 1..=MAX_INFRA_RETRIES + 1 {
@@ -1573,7 +1595,7 @@ fn a_doubt_a_prepare_on_another_base_ends_starts_again_at_the_first_backoff() {
     };
     let (_, prepare_again) = doubt_ended_by_a_prepare_elsewhere(&mut c, claim, &prepare);
     assert_eq!(doubts_of(&c), 0, "the doubt is over");
-    let test = next_after_prepare(&mut c, &prepare_again, &elsewhere);
+    let test = next_after_prepare(&mut c, claim, &prepare_again, &elsewhere);
     let land = next_after(&mut c, &test, &MergeOutcome::Tested {});
     c.merge_outcome(land.id, &MergeOutcome::ServiceUnavailable, NOW + 30_000);
     assert_eq!(doubts_of(&c), 1, "a new doubt");

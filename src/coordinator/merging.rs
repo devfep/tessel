@@ -545,7 +545,8 @@ impl Coordinator {
     /// left it and that `Land` can never succeed, but the doubted head may be what moved main (a
     /// late copy), so a `Reconcile` asks first and ends the doubt on its answer; the doubted pair
     /// itself goes straight to `Land`, as its head already passed the `Test`; any other head is
-    /// tested, still in doubt. A doubt with no pair is not ended by a `Prepared`: it has no lease to compare.
+    /// tested, still in doubt. A doubt with no pair is not ended by a `Prepared`: it has no lease
+    /// to compare.
     fn prepared(
         &mut self,
         flight: InFlight,
