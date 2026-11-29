@@ -4,7 +4,7 @@
 //! them starts or talks to a server.
 
 use tessel_coordinator::coordinator::NoLandInDoubt;
-use tessel_coordinator::protocol::ClaimId;
+use tessel_coordinator::protocol::{ClaimId, CommitId};
 use tessel_coordinator::shell::{self, LoadError};
 
 use crate::config::{Config, IdentityConfig, RepositoryConfig};
@@ -162,6 +162,9 @@ pub struct Resolved {
     pub head: String,
     /// Events the answer appended to the repository's log.
     pub events: usize,
+    /// How many heads of the doubt are still to be asked about: with a kept earlier head left,
+    /// the claim stays in doubt and the server's start offers a `Reconcile` of the next one.
+    pub heads_left: usize,
 }
 
 /// Settle the `Land` of `claim` that is in doubt, offline: take the store directory's lock (so a
@@ -202,19 +205,31 @@ pub fn resolve(
     let (base, head) = core.journaled_land(ClaimId(claim)).ok_or(NoLandInDoubt {
         claim: ClaimId(claim),
     })?;
-    let landed = match answer {
-        Answer::Landed { head: given } if *given != head.0 => {
-            return Err(AdminError::HeadMismatch {
-                claim,
-                given: given.clone(),
-                base: base.0,
-                head: head.0,
-            });
+    let kept = core.kept_lands(ClaimId(claim));
+    let kept_given = |given: &String| kept.iter().find(|(_, kept)| kept.0 == *given).cloned();
+    let (landed, (base, head), effects) = match answer {
+        Answer::Landed { head: given } if *given == head.0 => {
+            let effects = core.resolve_doubt(ClaimId(claim), true, now_ms)?;
+            (true, (base, head), effects)
         }
-        Answer::Landed { .. } => true,
-        Answer::NotLanded => false,
+        Answer::Landed { head: given } => {
+            let Some(pair) = kept_given(given) else {
+                return Err(AdminError::HeadMismatch {
+                    claim,
+                    given: given.clone(),
+                    base: base.0,
+                    head: head.0,
+                });
+            };
+            let named = CommitId(given.clone());
+            let effects = core.resolve_doubt_landed_head(ClaimId(claim), &named, now_ms)?;
+            (true, pair, effects)
+        }
+        Answer::NotLanded => {
+            let effects = core.resolve_doubt(ClaimId(claim), false, now_ms)?;
+            (false, (base, head), effects)
+        }
     };
-    let effects = core.resolve_doubt(ClaimId(claim), landed, now_ms)?;
     let (events, _unsent) = shell::split_effects(effects);
     let entries = shell::persist_entries(&core, &events)?;
     store.commit(&entries)?;
@@ -225,6 +240,8 @@ pub fn resolve(
         base: base.0,
         head: head.0,
         events: events.len(),
+        heads_left: usize::from(core.journaled_land(ClaimId(claim)).is_some())
+            + core.kept_lands(ClaimId(claim)).len(),
     })
 }
 
@@ -360,6 +377,80 @@ mod resolve_tests {
         let dir = StoreDir::open(&config.store_dir).unwrap();
         dir.open_repo(id).unwrap().commit(&entries).unwrap();
         claim.0
+    }
+
+    const SECOND: &str = "1111111111111111111111111111111111111111";
+
+    /// `store_with_a_land_in_doubt`, then the same doubt gets a second `Land` of another head
+    /// (`SECOND`) that is in doubt too: `HEAD` is the kept head, `SECOND` the doubted one.
+    fn store_with_two_heads_in_doubt(config: &Config, id: &RepoId) -> u64 {
+        use tessel_coordinator::coordinator::Reconciliation;
+        let claim = store_with_a_land_in_doubt(config, id);
+        let dir = StoreDir::open(&config.store_dir).unwrap();
+        let mut store = dir.open_repo(id).unwrap();
+        let stored = store.load().unwrap().unwrap();
+        let mut core =
+            shell::load_core(Some(&stored), Some("t"), None, Vec::new(), Vec::new()).unwrap();
+        let at = 10_000_000;
+        let reconcile = core.begin_merge(at).expect("the Reconcile is due");
+        let at_base = Reconciliation::NotLanded {
+            main: Some(CommitId(OLD.to_string())),
+        };
+        core.reconcile_outcome(reconcile.id, &at_base, at);
+        let land = core.begin_merge(at).expect("the Land goes out again");
+        let missing = MergeOutcome::CandidateMissing {};
+        core.merge_outcome(land.id, &missing, at + 1);
+        let prepare = core.begin_merge(at * 2).expect("a Prepare");
+        let other = MergeOutcome::Prepared {
+            base: CommitId(OLD.to_string()),
+            head: CommitId(SECOND.to_string()),
+        };
+        core.merge_outcome(prepare.id, &other, at * 2);
+        let test = core.begin_merge(at * 2).expect("a Test");
+        core.merge_outcome(test.id, &MergeOutcome::Tested {}, at * 2);
+        let land = core.begin_merge(at * 2).expect("a Land");
+        let effects = core.merge_outcome(land.id, &MergeOutcome::ServiceUnavailable, at * 2);
+        let (events, _) = shell::split_effects(effects);
+        let entries = shell::persist_entries(&core, &events).unwrap();
+        store.commit(&entries).unwrap();
+        claim
+    }
+
+    #[test]
+    fn landed_names_a_kept_head_and_merges_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = write_config(dir.path(), &[("acme", "demo")]);
+        let id = RepoId::new("acme", "demo").unwrap();
+        let claim = store_with_two_heads_in_doubt(&config, &id);
+        let done = resolve(&config, (None, None), (claim, &landed()), 5_000).unwrap();
+        assert_eq!((done.landed, done.head.as_str()), (true, HEAD));
+        let kinds = kinds_of(&config, &id);
+        let merged = |head: &str| {
+            let heads = kinds.iter();
+            heads
+                .filter(|kind| matches!(kind, EventKind::Merged { head: h, .. } if h.0 == head))
+                .count()
+        };
+        assert_eq!((merged(HEAD), merged(SECOND)), (1, 0), "{kinds:?}");
+        assert_eq!(done.heads_left, 0);
+    }
+
+    #[test]
+    fn not_landed_asks_about_a_kept_head_before_the_doubt_ends() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = write_config(dir.path(), &[("acme", "demo")]);
+        let id = RepoId::new("acme", "demo").unwrap();
+        let claim = store_with_two_heads_in_doubt(&config, &id);
+        let done = resolve(&config, (None, None), (claim, &Answer::NotLanded), 5_000).unwrap();
+        assert!(!done.landed);
+        assert_eq!(
+            done.heads_left, 1,
+            "the kept head is still to be asked about"
+        );
+        let core = core_of(&config, &id);
+        let flight = &core["merge_in_flight"]["stage"];
+        assert_eq!(flight["stage"], "reconcile", "{core}");
+        assert_eq!(flight["head"], HEAD, "{core}");
     }
 
     fn kinds_of(config: &Config, id: &RepoId) -> Vec<EventKind> {

@@ -199,6 +199,7 @@ fn run_admin(command: AdminCommand) -> Result<(), String> {
                 base = %done.base,
                 head = %done.head,
                 events = done.events,
+                heads_left = done.heads_left,
                 "resolved the Land in doubt; start the server to go on"
             );
             Ok(())
