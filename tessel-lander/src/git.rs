@@ -91,8 +91,9 @@ pub enum CommandError {
     #[error("cannot check the git version: {source}")]
     VersionCheck { source: RunError },
     #[error(
-        "git reported {found:?}; need git {MIN_GIT_MAJOR}.{MIN_GIT_MINOR} or newer \
-         (older git ignores GIT_CONFIG_COUNT, which drops the fixed settings)"
+        "git reported {found:?}; need git {MIN_GIT_MAJOR}.{MIN_GIT_MINOR} or newer, the version \
+         whose default merge strategy is `ort`; put git {MIN_GIT_MAJOR}.{MIN_GIT_MINOR} or \
+         newer first on the server's PATH"
     )]
     UnsupportedGit { found: String },
     #[error(
