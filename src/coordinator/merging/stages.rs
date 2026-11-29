@@ -2694,7 +2694,6 @@ fn a_full_list_of_kept_heads_makes_a_prepare_of_a_new_head_wait() {
         .and_then(|held| held.work.as_mut());
     held.expect("submitted").earlier_lands.extend(fillers);
     assert_eq!(kept(&c, claim).len(), 4);
-    assert!(!c.waits_at_kept_cap(claim), "not before a Prepare waits");
     let prepare = c
         .begin_merge(retry_at(&c, claim))
         .expect("a Prepare is due");
@@ -2860,4 +2859,24 @@ fn a_move_of_main_at_the_resent_land_still_asks_about_the_kept_head() {
     c.reconcile_outcome(current.id, &at_main(HEAD), NOW + 30_002);
     let kept_head = due_reconcile(&mut c, claim);
     assert_eq!(stage_pair(&kept_head), (commit(OLD), commit(HEAD)));
+}
+
+#[test]
+fn a_doubt_below_the_cap_or_not_at_prepare_does_not_wait_at_the_cap() {
+    let (mut c, claim, _) = two_doubted_heads();
+    assert!(!c.waits_at_kept_cap(claim), "one kept head, at a Reconcile");
+    let fillers: Vec<_> = (1..=3)
+        .map(|n| (commit(OLD), commit(&format!("{n:040}"))))
+        .collect();
+    let held = c
+        .state
+        .claims
+        .get_mut(&claim.0)
+        .and_then(|held| held.work.as_mut());
+    held.expect("submitted").earlier_lands.extend(fillers);
+    assert!(
+        !c.waits_at_kept_cap(claim),
+        "a full list, but the merge is at a Reconcile"
+    );
+    assert!(!c.waits_at_kept_cap(ClaimId(99)), "another claim");
 }
