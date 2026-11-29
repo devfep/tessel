@@ -1180,6 +1180,44 @@ pub(super) mod tests {
         assert_eq!(sim.next_due_ms(), None);
     }
 
+    fn reply_due(at_ms: u64, sim: &mut Sim) {
+        use crate::host::call::{CallAnswer, CallId};
+        let reply = super::Due::Reply {
+            call: CallId(1),
+            answer: CallAnswer::Unknown,
+            epoch: 0,
+        };
+        sim.schedule(at_ms, reply);
+    }
+
+    #[test]
+    fn the_next_due_time_is_the_earliest_live_item_and_skips_a_dead_deadline() {
+        use crate::host::call::CallId;
+        let mut sim = Sim::new(HostConfig::default(), Variant::Correct);
+        assert_eq!(sim.next_due_ms(), None, "nothing is scheduled");
+        reply_due(30, &mut sim);
+        reply_due(20, &mut sim);
+        let dead = super::Due::Deadline {
+            call: CallId(7),
+            epoch: 1,
+        };
+        sim.schedule(5, dead);
+        assert_eq!(sim.next_due_ms(), Some(20));
+    }
+
+    #[test]
+    fn an_item_due_exactly_now_is_delivered_and_one_due_later_waits() {
+        let mut sim = Sim::new(HostConfig::default(), Variant::Correct);
+        let now = sim.now_ms();
+        reply_due(now + 1, &mut sim);
+        assert!(!sim.deliver_due(), "not yet due");
+        assert_eq!(sim.timeline.len(), 1);
+        reply_due(now, &mut sim);
+        assert!(sim.deliver_due(), "due exactly now");
+        assert_eq!(sim.timeline.len(), 1, "only the item due now was taken");
+        assert_eq!(sim.answers.len(), 1, "its answer reached the host");
+    }
+
     #[test]
     fn a_run_counts_its_trials_and_its_merged_claims() {
         use crate::host::call::Request;
