@@ -263,7 +263,8 @@ minted and nothing is revoked.
 | The tests failed | refused | `submit_rejected` with the exit code and no test output |
 | The trunk's `tessel.toml` is missing or not a valid gate | refused, the parser's error to the log | `submit_rejected` with the fixed reason, not retried |
 | The commit is not on the agent's fork | refused | `submit_rejected` with the fixed reason |
-| Main moved before the push | `Unknown`, so the core reconciles | nothing yet |
+| Main moved before the push of a `Land` | `Unknown`, so the core reconciles | nothing yet |
+| Main moved between the pin and the clone of a `Prepare` | `MainMoved`, counted as contention, not as an infrastructure failure; a claim already in doubt is reconciled first | nothing; the fifth move rejects it: `submit_rejected`, "main moved under the merge 5 times: contention, not a code failure; submit again" |
 | A `Prepare` or a `Test` that did not finish: a clone, a push, a runner that refuses to start, a timeout | `Unknown`, which the core counts and retries | nothing; after three retries, `submit_rejected` as infrastructure |
 | A `Land` that did not finish: a clone, a push, a lost reply, a timeout | `Unknown`, so the core reconciles | nothing, and `tessel status` shows the landing in doubt and for how long; never `submit_rejected` for it |
 

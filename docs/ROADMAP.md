@@ -879,13 +879,14 @@ commits use his GitHub noreply address.
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); SIM-LAND-DOUBTED-OTHER-HEAD
-(lane B, building; a review), then LAND-MAINMOVED-UNREACHABLE (design); LANE-GATE-MUTANTS' other
-half (the orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH
-with the dogfood upgrade (which brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the
-doubted-head fixes to the deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the
-dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then
-P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local connections on
-a world-writable socket; he closes it before the accounts move.
+(lane B, fix pass after its review), then LANDER-READBACK-FETCH-FAILURE, SIM-PREPARE-MAIN-MOVED and
+MOVE-NO-BACKOFF; LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in every
+brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which brings
+LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the deployed
+build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS
+and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done
+check). Felix's Homebrew postgres trusts local connections on a world-writable socket; he closes it
+before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2161,7 +2162,10 @@ Lane B:
   millisecond, 13:29:07.744 UTC, under load from a VM that isn't ours (about 117 at 14:52 UTC): this
   fits the server stalling past the lease less a heartbeat and expiring both in one step (an
   inference; it logs no info line then). Claims 210 and 211 (lane A) lapsed 1 ms apart at
-  15:02:38.812 UTC, its daemon still connected.
+  15:02:38.812 UTC, its daemon still connected. 30 November: claims 268 (lane B) and 270 (lane A)
+  lapsed at the same millisecond, 12:10:36 UTC, both daemons connected, while every agent of this
+  project was paused by a usage limit (the load and the Mac's sleep state then were not read); both
+  lanes re-claimed on 2 December as 272 and 271.
 - [x] **SUDO-STOP-RUN-RACE** (`b5a520d`..`80dba09`, landed by the server 31 October; Opus review
   "With changes", then "Yes"; a vote, 3-0 "Yes with should-fixes", which are SUDO-GATE-FOLLOWUPS) —
   S, lane B; from RUNNER-TIMING-FLAKES' REVIEW-1 ("For the orchestrator"), resting on it and the
@@ -2575,10 +2579,19 @@ Lane B:
   through `tessel-server` (LAND-MAINMOVED-UNREACHABLE), so this row covers the kept-head sites;
   Done: a sweep reaches each, and removing a kept-head safeguard by hand makes a checker fail on a
   recorded seed.
-- [ ] **LAND-MAINMOVED-UNREACHABLE** — S, design first (`tessel-server` landing and `src/host`,
-  sensitive: a vote; a wire change needs rule 1); found 29 November by SIM-LAND-DOUBTED-OTHER-HEAD's
-  plan and checked by the orchestrator. `prepare_answer` and `land_answer`
-  (`tessel-server/src/landing/answer.rs` ~91, ~135) turn the lander's `MainMoved` into
+- [x] **LAND-MAINMOVED-UNREACHABLE** (`f9631eb`..`f33b5f2`, landed by the server 2 December, held
+  and approved on the vote; design DESIGN-1 (option b), review "Approve with changes": a lander
+  `MainMoved` at `Land` does not prove the push missed, so `Land` stays `Unknown`; merge-path vote
+  on `42b0404`: voters 1, 2, 3 each "Yes with should-fixes"; fix pass 1; re-check on `b4a0961`:
+  voters 1 and 2 "Yes", voter 3 not re-asked (docs);
+  `~/tessel-orch-notes/2026-11-29/lane-a/land-mainmoved-unreachable/` and
+  `vote-prepare-main-moved/`; as built: `CallAnswer::MainMoved`, from `prepare_answer` only, which
+  the host maps to `MergeOutcome::MainMoved` at `Prepare` and to `ServiceUnavailable` at `Test` and
+  `Land`; a moved main under a `Prepare` is contention, rejected at the fifth with the contention
+  text; the outcomes table in `docs/configuration.md` says so) — S, design first (`tessel-server`
+  landing and `src/host`, sensitive: a vote; a wire change needs rule 1); found 29 November by
+  SIM-LAND-DOUBTED-OTHER-HEAD's plan and checked by the orchestrator. `prepare_answer` and
+  `land_answer` (`tessel-server/src/landing/answer.rs` ~91, ~135) turn the lander's `MainMoved` into
   `CallAnswer::Unknown`, and `merge_outcome_of` (`src/host/calls.rs` ~138-205) maps no answer to
   `MergeOutcome::MainMoved`, so the core's `MainMoved` paths, including LAND-MOVED-DOUBTED-HEAD's
   Land-stage site, are unreachable through `tessel-server`: a main that moved under a `Land` takes
@@ -2590,6 +2603,23 @@ Lane B:
   (say so where they are documented and in the rows that call them live) or `MainMoved` is carried
   through `CallAnswer` (an additive field or variant, rule 1). Done: the decision, and the docs or
   the change with a test through `tessel-server`.
+- [ ] **LANDER-READBACK-FETCH-FAILURE** — S, `tessel-lander` (sensitive: a vote); from
+  LAND-MAINMOVED-UNREACHABLE's design review (2 December). `head_is_on_main` returns `Ok(false)`
+  when its fetch fails (`tessel-lander/src/merge.rs` ~582-584), so after a push that landed H, a
+  later outside push and a failed read-back fetch, the lander answers `MainMoved` with H on main.
+  Harmless only because `tessel-server`'s `land_answer` maps a `Land` `MainMoved` to `Unknown`, a
+  doubt and a reconcile. Make the failed fetch an error, not "not on main". Done: a test with a
+  fetch that fails after the push; then a `Land` `MainMoved` could be carried too.
+- [ ] **SIM-PREPARE-MAIN-MOVED** — S, `src/sim`; from LAND-MAINMOVED-UNREACHABLE's votes (voters 1
+  and 2, a nit). The simulated lander never answers a `Prepare` with `MainMoved`, so the contention
+  path at `Prepare` is covered by host tests only. Make the sim lander answer it when main moved
+  between the pin and the clone. Done: a sweep reaches it, and mapping it back to infrastructure by
+  hand fails a checker or a counted outcome.
+- [ ] **MOVE-NO-BACKOFF** — S, `src/coordinator` (sensitive: a vote); from
+  LAND-MAINMOVED-UNREACHABLE's VOTE-3 (a nit). `retry_after_move` sets no `retry_at`, so five fast
+  pushes to main reject a submission in seconds as contention. The runbook's rule against merging
+  pull requests during a landing covers it today. Decide whether a move backs off like an
+  infrastructure retry; a test either way.
 - [x] **NOTE-FIELDS-ONE-LINE** (`35790d5`..`982f0ab`, landed by the server 29 November; Opus
   REVIEW-1 "Yes"; `~/tessel-orch-notes/2026-11-29/lane-b/note-fields-one-line/`; as built: each
   `--assume`, `--rejected` and `--evidence` entry is cut to 500 characters, marked `...[cut]` when
