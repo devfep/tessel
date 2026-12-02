@@ -572,8 +572,10 @@ fn push_declined(result: &GitOutput, head: &Sha) -> bool {
 }
 
 /// Whether `head` is an ancestor of main as it is now: main is fetched into `workspace` again,
-/// then asked. A fetch or a question that does not answer reads as no, which the caller reports
-/// as a move and the core reconciles.
+/// then asked. Only `git merge-base --is-ancestor` exiting 1 is a no: a fetch that failed, or a
+/// question that ended any other way, is not an answer, and reading it as one would report a head
+/// that may have landed as not on main (a moved main). It is an error: the merge does not finish,
+/// and the caller retries or, after a push, reconciles.
 fn head_is_on_main(
     ctx: &MergeContext<'_>,
     workspace: &Workspace,
@@ -581,10 +583,27 @@ fn head_is_on_main(
 ) -> Result<bool, MergeError> {
     let fetched = ctx.run(&ctx.git.fetch_main_command(workspace, ctx.sources))?;
     if !fetched.success() {
-        return Ok(false);
+        return Err(read_back_failed(
+            "fetch main",
+            format!("git fetch ended: {}", fetched.describe_exit()),
+        ));
     }
     let answer = ctx.run(&ctx.git.on_main_command(workspace, head))?;
-    Ok(answer.success())
+    match answer.exit_code {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        Some(_) | None => Err(read_back_failed(
+            "check ancestry",
+            format!(
+                "git merge-base --is-ancestor ended: {}",
+                answer.describe_exit()
+            ),
+        )),
+    }
+}
+
+fn read_back_failed(operation: &'static str, message: String) -> MergeError {
+    MergeError::Port(BoundaryError { operation, message })
 }
 
 pub(crate) type StepRunner<'a> = &'a dyn Fn(PackageStep) -> Result<StepOutcome, BoundaryError>;
