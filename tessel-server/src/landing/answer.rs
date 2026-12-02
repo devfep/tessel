@@ -132,10 +132,11 @@ pub fn land_answer(repo: &str, outcome: MergeOutcome) -> CallAnswer {
             tracing::warn!(repo, %base, %head, "the candidate does not descend from its base");
             CallAnswer::CandidateMissing
         }
-        // Never `CallAnswer::MainMoved`: the lander reads main back after the push, and when that
-        // read-back cannot fetch it reports a moved main although the push landed the head
-        // (`head_is_on_main` is `false` on a failed fetch). Only `Unknown` makes the core
-        // reconcile.
+        // Not `CallAnswer::MainMoved`. A Land's `MainMoved` now means the read-back ran and its
+        // ancestry question exited 1: main is elsewhere and the head is not on it. A read-back that
+        // failed (a fetch, or any other exit) is an error, which the server answers `Unknown`
+        // (`unfinished`). `Unknown` stays the answer here until the Land-stage mapping is
+        // revisited: it makes the core reconcile, which asks the same question from a fresh clone.
         MergeOutcome::MainMoved { expected, actual } => {
             tracing::info!(repo, %expected, %actual, "main moved under the push; core reconciles");
             CallAnswer::Unknown

@@ -97,8 +97,10 @@ pub enum CallAnswer {
     CandidateMissing,
     /// The main the lander found at a `Prepare` is not the main the call pinned: it moved between
     /// the server's read and the lander's clone. Contention, not an outage. Only a `Prepare` is
-    /// answered so: a `Land` that finds main moved may have pushed before the read-back failed, so
-    /// it stays `Unknown` and the core reconciles. A build that does not know it reads `Unknown`.
+    /// answered so. A `Land`'s moved main means its read-back found main elsewhere and the head
+    /// not on it (the ancestry question exited 1); a read-back that failed is an error, answered
+    /// `Unknown`. A `Land` stays `Unknown` too until that mapping is revisited, so the core
+    /// reconciles. A build that does not know it reads `Unknown`.
     MainMoved,
     /// A fact about the work, never retried.
     Refused {
