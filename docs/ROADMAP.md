@@ -880,8 +880,8 @@ SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-L
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); then
 SIM-MOVE-BACKOFF-DISPATCH-CHECK (lane B), SIM-DRAIN-CAP-CHECK and SIM-MAIN-MOVED-IN-DOUBT;
-LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in
-every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which brings
+LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote
+question); TESSEL-ON-PATH with the dogfood upgrade (which brings
 LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the deployed
 build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS
 and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done
@@ -2647,7 +2647,7 @@ Lane B:
   read-back asks ancestry (only exit 1 is "not on main" since `51859c3`); and the "fetch main" and
   "check ancestry" labels of its errors can be swapped without a test failing. Done: the doc says
   what the code does, and a test pins each label.
-- [x] **SIM-PREPARE-MAIN-MOVED** (`7112833`..`a42f4e2`, landed by the server 2 December, held for
+- [x] **SIM-PREPARE-MAIN-MOVED** (`c4aec09`..`a42f4e2`, landed by the server 2 December, held for
   signatures only and approved on the review; Opus REVIEW-1 "No" on `a380932` (the report's
   "before 0" was false: the other seeds already reached backoffs), re-check 1 "Yes" on `9b6d9cd`,
   re-check 2 "Yes" on `05d7122`; `~/tessel-orch-notes/2026-12-02/lane-b/sim-prepare-main-moved/`;
@@ -2656,8 +2656,9 @@ Lane B:
   `MAX_MAIN_MOVED`; `src/sim/moved.rs` counts it. Over 300 seeds the contention seeds give 122
   `MainMoved` answers, 7 contention rejections, 100 backoffs and 11 infrastructure rejections; the
   other 275 seeds are byte-identical to before and already gave 89 backoffs and 51 infrastructure
-  rejections. Mapping the answer to `Unknown` by hand takes contention rejections from 7 to 0 and
-  fails no checker, since both outcomes are legal; rows SIM-MOVE-BACKOFF-DISPATCH-CHECK,
+  rejections. Mapping the answer to `Unknown` by hand takes contention rejections from 7 to 0, which
+  fails the sweep test's counted outcome ("no claim was rejected as contention"); no invariant
+  checker fails, since both outcomes are legal; rows SIM-MOVE-BACKOFF-DISPATCH-CHECK,
   SIM-MAIN-MOVED-IN-DOUBT and SIM-DRAIN-CAP-CHECK follow) — S, `src/sim`; from
   LAND-MAINMOVED-UNREACHABLE's votes (voters 1 and 2, a nit). The simulated lander never answers a
   `Prepare` with `MainMoved`, so the contention path at `Prepare` is covered by host tests only.
