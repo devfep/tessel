@@ -507,7 +507,9 @@ next migration. The accounts and files stay; they do nothing while the daemon is
 ## Rules while landings run
 
 - Merge no pull request on `devfep/tessel` while a landing is in flight. The fifth time `main` has
-  moved under a submission rejects it.
+  moved under a submission rejects it. Each move backs the claim off 2, 6, 18, then 54 seconds
+  before its next try (MOVE-NO-BACKOFF), and the submissions behind it wait, since submission order
+  is kept: 80 seconds of backoff at most, plus each `Prepare`'s own time.
 - Tail `server.log` during a landing. At the first timeout or push warning, stop the server, but
   only when no test is running: a stop mid-test orphans the cargo process group. A timeout or a
   failed push is retried up to 3 times, each a cold build.
