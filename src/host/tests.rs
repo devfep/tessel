@@ -3016,6 +3016,8 @@ fn host_a_reconcile_that_finds_main_elsewhere_sends_the_claim_back_to_prepare() 
     let reconcile = merge_call_out(&kit);
     kit.reply(reconcile.id, reconciled("elsewhere", false));
     kit.settle();
+    kit.advance(crate::merge::move_backoff_ms(1));
+    wake(&mut kit);
     let next = merge_call_out(&kit);
     assert!(matches!(next.request, Request::Prepare { .. }), "{next:?}");
     assert!(next.dispatch_id.0 > land.dispatch_id.0);
@@ -3184,6 +3186,7 @@ fn host_a_main_that_moved_under_a_prepare_is_contention_not_infrastructure() {
         kit.settle();
         let work = &state(&kit)["claims"]["1"]["work"];
         assert_eq!(work["moved"], json!(moved), "a move is counted");
+        kit.advance(crate::merge::move_backoff_ms(moved));
         assert_eq!(
             infra_failures(&kit, "1"),
             0,
