@@ -24,6 +24,17 @@ pub const MAX_INFRA_RETRIES: u32 = 3;
 /// The wait before the first infrastructure retry. Each further retry waits three times longer.
 pub const INFRA_BACKOFF_BASE_MS: u64 = 10_000;
 
+/// The wait before the claim is dispatched again after main moved under its `moved`th attempt (1
+/// for the first): 2, 6, 18 and 54 seconds, three times longer each. The fifth move rejects the
+/// claim (`MAX_MAIN_MOVED`), so the waits add up to 80 seconds at most.
+pub const MOVE_BACKOFF_BASE_MS: u64 = 2_000;
+
+/// The wait after the `moved`th move of main.
+pub fn move_backoff_ms(moved: u32) -> u64 {
+    let factor = 3u64.saturating_pow(moved.saturating_sub(1));
+    MOVE_BACKOFF_BASE_MS.saturating_mul(factor)
+}
+
 /// How long the coordinator waits for the lander. It was chosen to stay under the 15-minute
 /// wall-clock limit of a Durable Object alarm, where the coordinator first ran; nothing in this
 /// tree enforces that limit. A merge that outlives it is retried: the lander answers

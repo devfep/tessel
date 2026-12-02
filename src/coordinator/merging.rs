@@ -1836,6 +1836,54 @@ mod tests {
     }
 
     #[test]
+    fn a_moved_main_backs_off_two_six_eighteen_fifty_four_seconds_then_rejects() {
+        let waits: Vec<u64> = (1..MAX_MAIN_MOVED)
+            .map(crate::merge::move_backoff_ms)
+            .collect();
+        assert_eq!(waits, [2_000, 6_000, 18_000, 54_000]);
+        let mut c = core();
+        let (claim, _) = dispatched(&mut c, "a", "src/a.rs");
+        let moved = MergeOutcome::MainMoved {};
+        let mut now = NOW;
+        for (index, wait) in waits.into_iter().enumerate() {
+            assert!(c
+                .settle_merge(c.merge_flight_id(claim), &moved, now)
+                .is_empty());
+            assert_eq!(c.next_merge_ms(false, NOW), Some(now + wait));
+            assert_eq!(c.begin_merge(now + wait - 1), None, "still backing off");
+            now += wait;
+            let again = c.begin_merge(now).expect("due after the backoff");
+            let attempt = u32::try_from(index).unwrap() + 2;
+            assert_eq!((again.claim, again.attempt), (claim, attempt));
+        }
+        let effects = c.settle_merge(c.merge_flight_id(claim), &moved, now);
+        let [ServerMsg::SubmitRejected { reason, .. }] = &notices(&effects, "a")[..] else {
+            panic!("expected SubmitRejected after the bound, got {effects:?}");
+        };
+        assert!(reason.contains("not a code failure"), "{reason}");
+        assert_eq!(c.begin_merge(now), None);
+    }
+
+    #[test]
+    fn a_claim_backing_off_after_a_move_holds_the_ones_behind_it() {
+        let mut c = core();
+        let (first, _) = dispatched(&mut c, "a", "src/a.rs");
+        let second = grant(&mut c, "b", vec![edit("src/b.rs")]);
+        submit(&mut c, "b", second, "src/b.rs");
+        let moved = MergeOutcome::MainMoved {};
+        assert!(c
+            .settle_merge(c.merge_flight_id(first), &moved, NOW)
+            .is_empty());
+        let due = NOW + crate::merge::move_backoff_ms(1);
+        assert_eq!(
+            c.begin_merge(due - 1),
+            None,
+            "submission order: the second waits too"
+        );
+        assert_eq!(c.begin_merge(due).map(|d| d.claim), Some(first));
+    }
+
+    #[test]
     fn infrastructure_failures_back_off_then_reject_without_blaming_the_code() {
         let outcomes = [
             MergeOutcome::Clone {},

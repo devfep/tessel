@@ -613,6 +613,35 @@ fn main_moved_answered_to_a_test_or_a_land_dispatches_a_fresh_prepare_without_a_
     }
 }
 
+#[test]
+fn every_route_of_a_move_backs_off_before_the_next_dispatch() {
+    let backoff = crate::merge::move_backoff_ms(1);
+    for (mut c, claim, dispatch) in [submitted(), at_test(), at_land()] {
+        let stage = format!("{:?}", dispatch.stage);
+        c.merge_outcome(dispatch.id, &MergeOutcome::MainMoved {}, NOW + 4);
+        let due = work(&c, claim).retry_at_ms;
+        assert_eq!(due, Some(NOW + 4 + backoff), "{stage}");
+        assert_eq!(c.begin_merge(NOW + 4 + backoff - 1), None, "{stage}");
+        assert!(c.begin_merge(NOW + 4 + backoff).is_some(), "{stage}");
+    }
+}
+
+#[test]
+fn a_doubt_ended_by_a_reconcile_that_found_main_elsewhere_backs_off() {
+    let (mut c, claim, _) = in_doubt_after_unknown();
+    let reconcile = due_reconcile(&mut c, claim);
+    let elsewhere = Reconciliation::NotLanded {
+        main: Some(commit(MOVED)),
+    };
+    c.reconcile_outcome(reconcile.id, &elsewhere, NOW + 40_000);
+    let due = work(&c, claim).retry_at_ms;
+    assert_eq!(
+        due,
+        Some(c.state.clock_ms + crate::merge::move_backoff_ms(1))
+    );
+    assert!(!work(&c, claim).in_doubt, "the doubt is over");
+}
+
 // ---- a Land in doubt is reconciled ----
 
 use crate::coordinator::Reconciliation;
