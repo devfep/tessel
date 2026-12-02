@@ -218,6 +218,21 @@ mod tests {
     }
 
     #[test]
+    fn a_claim_that_is_gone_is_forgotten_so_a_resubmission_counts_its_own_moves() {
+        let mut seen = MovedObserver::default();
+        let with = |moved: u64| BTreeMap::from([("1".to_string(), claim(moved, Some(100), true))]);
+        seen.count_state(&with(3), 0);
+        assert_eq!(seen.sites().backoffs_started, 3);
+        seen.count_state(&BTreeMap::new(), 1);
+        seen.count_state(&with(1), 2);
+        assert_eq!(
+            seen.sites().backoffs_started,
+            4,
+            "the new submission's one move"
+        );
+    }
+
+    #[test]
     fn a_backoff_counts_each_rise_of_moved_and_a_pair_held_counts_once() {
         let mut seen = MovedObserver::default();
         let step = |moved: u64| {
