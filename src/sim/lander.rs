@@ -218,6 +218,10 @@ pub struct Lander {
     /// commit's head was.
     head_generation: BTreeMap<String, u32>,
     landed_at_generation: BTreeMap<String, u32>,
+    /// What another git's rebase of landed work came to, by (fork commit, git generation, main):
+    /// a rebase of the same commit with the same git onto the same main always gives the same
+    /// answer, so it is drawn once per triple. `None` is a second copy.
+    rebases_of_landed_work: BTreeMap<(String, u32, String), Option<Rebase>>,
     /// Calls cut off before they could finish, by fork commit: what an infrastructure failure
     /// the core counts against that submission is made of.
     cutoffs: BTreeMap<String, u32>,
@@ -280,6 +284,7 @@ impl Lander {
             landed_forks: BTreeSet::new(),
             head_generation: BTreeMap::new(),
             landed_at_generation: BTreeMap::new(),
+            rebases_of_landed_work: BTreeMap::new(),
             cutoffs: BTreeMap::new(),
             chaos: None,
             issued_at: BTreeMap::new(),
@@ -612,7 +617,7 @@ impl Lander {
         if self.landed_forks.contains(fork) {
             // Another git replays the work onto the main that holds it: it may conflict with
             // itself, leave nothing to add, or make a second copy.
-            match self.rebase_of_landed_work() {
+            match self.rebase_of_landed_work(fork) {
                 Some(Rebase::Conflicts) => return conflict_refused(),
                 Some(Rebase::Empty) => return self.already_landed(),
                 None => {}
@@ -644,19 +649,27 @@ impl Lander {
         }
     }
 
-    /// What another git's rebase of landed work does, drawn: `None` is a second copy.
-    fn rebase_of_landed_work(&mut self) -> Option<Rebase> {
+    /// What another git's rebase of landed work does: `None` is a second copy. It is drawn the
+    /// first time a fork commit is rebased by this git onto this main, and the same after: the
+    /// triple's answer does not change from one `Prepare` to the next.
+    fn rebase_of_landed_work(&mut self, fork: &str) -> Option<Rebase> {
         let chaos = self.chaos.as_mut()?;
+        let key = (fork.to_string(), chaos.generation, self.main.clone());
+        if let Some(known) = self.rebases_of_landed_work.get(&key) {
+            return *known;
+        }
         let roll = chaos.git_rng.below(100);
-        if roll < GIT_COPY_CONFLICT_PERCENT {
+        let drawn = if roll < GIT_COPY_CONFLICT_PERCENT {
             chaos.bump("git_copy_conflicts");
-            return Some(Rebase::Conflicts);
-        }
-        if roll < GIT_COPY_CONFLICT_PERCENT + GIT_COPY_EMPTY_PERCENT {
+            Some(Rebase::Conflicts)
+        } else if roll < GIT_COPY_CONFLICT_PERCENT + GIT_COPY_EMPTY_PERCENT {
             chaos.bump("git_copy_empty");
-            return Some(Rebase::Empty);
-        }
-        None
+            Some(Rebase::Empty)
+        } else {
+            None
+        };
+        self.rebases_of_landed_work.insert(key, drawn);
+        drawn
     }
 
     /// The git is not the one that made the head that landed `fork`. The lander's rebase skips a commit only when
@@ -1363,6 +1376,8 @@ mod tests {
         lander.chaos.as_mut().expect("chaos").generation += 1;
         let (main, copy) = (3..60)
             .find_map(|id| {
+                // Each main is another triple, which draws its own outcome.
+                lander.main = format!("{id:040x}");
                 let answer = lander.execute(&call(id, prepare("fork")));
                 let CallAnswer::Prepared { base, head } = answer else {
                     return None;
