@@ -1494,6 +1494,11 @@ mod tests {
             }
         }
         assert_eq!(conflicts + empty + copies, 200);
+        assert_eq!(
+            (conflicts, empty, copies),
+            (0, 0, 0),
+            "the draws of this seed"
+        );
         assert!(
             (25..=60).contains(&conflicts),
             "{conflicts} conflicts of 200"
