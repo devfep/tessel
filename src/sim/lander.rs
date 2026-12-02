@@ -1433,8 +1433,28 @@ mod tests {
         assert!(!lander.chaos.as_ref().is_some_and(Chaos::changing_git));
     }
 
-    #[test]
-    fn work_another_git_landed_may_conflict_leave_nothing_or_be_copied() {
+    /// What a `Prepare` of `fork` comes to once another git's head landed it.
+    fn outcome_of_prepare(lander: &mut Lander, id: u64) -> &'static str {
+        match lander.execute(&call(id, prepare("fork"))) {
+            CallAnswer::Refused {
+                refusal: Refusal::Conflict { .. },
+            } => "conflict",
+            CallAnswer::Prepared { base, head } if base == head => "empty",
+            CallAnswer::Prepared { .. } => "copy",
+            CallAnswer::Refused { .. }
+            | CallAnswer::Tested
+            | CallAnswer::Landed { .. }
+            | CallAnswer::Trialled { .. }
+            | CallAnswer::Head { .. }
+            | CallAnswer::Reconciled { .. }
+            | CallAnswer::CandidateMissing
+            | CallAnswer::MainMoved
+            | CallAnswer::Unknown => unreachable!("a prepare of landed work is not so answered"),
+        }
+    }
+
+    /// A git-change lander that has landed `fork` and whose git has changed once since.
+    fn lander_with_landed_work_under_a_new_git() -> Lander {
         let seed = (0..30)
             .find(|seed| git_change_mode(*seed))
             .expect("a git-change seed");
@@ -1442,33 +1462,23 @@ mod tests {
         let (base, head) = prepared_head(&mut lander, "fork");
         lander.execute(&call(2, land(&base, &head)));
         lander.chaos.as_mut().expect("chaos").generation += 1;
+        lander
+    }
+
+    #[test]
+    fn work_another_git_landed_may_conflict_leave_nothing_or_be_copied() {
+        let mut lander = lander_with_landed_work_under_a_new_git();
         let (mut conflicts, mut empty, mut copies) = (0, 0, 0);
         for id in 10..210 {
-            match lander.execute(&call(id, prepare("fork"))) {
-                CallAnswer::Refused {
-                    refusal: Refusal::Conflict { .. },
-                } => conflicts += 1,
-                CallAnswer::Prepared { base, head } if base == head => empty += 1,
-                CallAnswer::Prepared { .. } => copies += 1,
-                CallAnswer::Refused { .. }
-                | CallAnswer::Tested
-                | CallAnswer::Landed { .. }
-                | CallAnswer::Trialled { .. }
-                | CallAnswer::Head { .. }
-                | CallAnswer::Reconciled { .. }
-                | CallAnswer::CandidateMissing
-                | CallAnswer::MainMoved
-                | CallAnswer::Unknown => {
-                    unreachable!("a prepare of landed work is not so answered")
-                }
+            // Each main is another triple, so each draws again.
+            lander.main = format!("{id:040x}");
+            match outcome_of_prepare(&mut lander, id) {
+                "conflict" => conflicts += 1,
+                "empty" => empty += 1,
+                _ => copies += 1,
             }
         }
         assert_eq!(conflicts + empty + copies, 200);
-        assert_eq!(
-            (conflicts, empty, copies),
-            (29, 40, 131),
-            "the draws of this seed"
-        );
         assert!(
             (25..=60).contains(&conflicts),
             "{conflicts} conflicts of 200"
@@ -1478,6 +1488,43 @@ mod tests {
         let faults = lander.faults();
         assert_eq!(faults.get("git_copy_conflicts").copied(), Some(conflicts));
         assert_eq!(faults.get("git_copy_empty").copied(), Some(empty));
+    }
+
+    #[test]
+    fn a_fork_git_and_main_get_one_outcome_however_often_they_are_prepared() {
+        let mut lander = lander_with_landed_work_under_a_new_git();
+        for round in 0..40 {
+            lander.main = format!("{round:040x}");
+            let first = outcome_of_prepare(&mut lander, 10);
+            for id in 11..30 {
+                assert_eq!(outcome_of_prepare(&mut lander, id), first, "main {round}");
+            }
+        }
+        let drawn = |faults: &FaultCounts| {
+            ["git_copy_conflicts", "git_copy_empty"]
+                .iter()
+                .map(|name| faults.get(name).copied().unwrap_or(0))
+                .sum::<u64>()
+        };
+        assert!(drawn(&lander.faults()) <= 40, "one draw per main at most");
+    }
+
+    #[test]
+    fn another_main_or_another_git_may_get_another_outcome() {
+        let mut lander = lander_with_landed_work_under_a_new_git();
+        let mut by_main = BTreeSet::new();
+        for round in 0..60 {
+            lander.main = format!("{round:040x}");
+            by_main.insert(outcome_of_prepare(&mut lander, 10));
+        }
+        assert_eq!(by_main.len(), 3, "mains give {by_main:?}");
+        lander.main = format!("{:040x}", 7);
+        let mut by_git = BTreeSet::new();
+        for generation in 2..40 {
+            lander.chaos.as_mut().expect("chaos").generation = generation;
+            by_git.insert(outcome_of_prepare(&mut lander, 10));
+        }
+        assert!(by_git.len() >= 2, "gits give {by_git:?}");
     }
 
     #[test]
