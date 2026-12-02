@@ -1184,15 +1184,18 @@ fn moved_to_racer() -> MergeOutcome {
 }
 
 #[test]
-fn reports_main_moved_when_main_cannot_be_fetched_for_the_ancestry_question() {
-    // The head would be an ancestor, but the fetch that makes main current failed: not landed.
+fn reports_an_error_not_main_moved_when_main_cannot_be_fetched_for_the_ancestry_question() {
+    // The push may have landed the head: a read-back that cannot fetch main knows nothing, so the
+    // merge does not finish (the caller reconciles); it must not say the head is not on main.
     let harness = Harness::new(Plan {
         main_after_push: Some(racer()),
         ..Plan::new()
             .git(GitStep::Ancestor, exit(0))
             .after_push(GitStep::Fetch, exit(128))
     });
-    assert_eq!(merge(&harness, &whole_repo()), moved_to_racer());
+    let error = merge_with(&harness, &whole_repo(), MergePolicy::Submission)
+        .expect_err("a read-back that cannot fetch is not an answer");
+    assert!(error.to_string().contains("fetch"), "{error}");
     assert!(
         !harness.has_event("git:ancestor"),
         "nothing is asked of a stale main"
@@ -1200,12 +1203,28 @@ fn reports_main_moved_when_main_cannot_be_fetched_for_the_ancestry_question() {
 }
 
 #[test]
-fn reports_main_moved_when_the_ancestry_question_itself_fails() {
+fn reports_main_moved_when_the_ancestry_question_says_the_head_is_not_on_main() {
     let harness = Harness::new(Plan {
         main_after_push: Some(racer()),
-        ..Plan::new().git(GitStep::Ancestor, exit(128))
+        ..Plan::new().git(GitStep::Ancestor, exit(1))
     });
     assert_eq!(merge(&harness, &whole_repo()), moved_to_racer());
+}
+
+#[test]
+fn reports_an_error_when_the_ancestry_question_exits_other_than_0_or_1() {
+    for code in [2, 128] {
+        let harness = Harness::new(Plan {
+            main_after_push: Some(racer()),
+            ..Plan::new().git(GitStep::Ancestor, exit(code))
+        });
+        let error = merge_with(&harness, &whole_repo(), MergePolicy::Submission)
+            .expect_err("an ancestry question that failed is not a no");
+        assert!(
+            error.to_string().contains("ancestry"),
+            "exit {code}: {error}"
+        );
+    }
 }
 
 #[test]
