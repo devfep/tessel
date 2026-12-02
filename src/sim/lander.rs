@@ -1457,6 +1457,7 @@ mod tests {
                 | CallAnswer::Head { .. }
                 | CallAnswer::Reconciled { .. }
                 | CallAnswer::CandidateMissing
+                | CallAnswer::MainMoved
                 | CallAnswer::Unknown => {
                     unreachable!("a prepare of landed work is not so answered")
                 }
