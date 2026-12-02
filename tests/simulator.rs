@@ -1969,10 +1969,13 @@ fn a_seed_reaches_the_kept_head_sites_as_many_times_as_it_is_pinned_to() {
 }
 
 #[test]
-fn only_a_run_whose_git_changes_drains_after_its_traffic() {
+fn only_a_run_whose_git_or_lander_changes_drains_after_its_traffic() {
     let drained = |seed| sim::run_seed(seed, Variant::Correct, &[]).drained;
     assert!(drained(284) > 1, "a git-change run plays its doubt out");
-    for seed in (0..30).filter(|seed| !sim::lander::git_change_mode(*seed)) {
+    assert!(drained(3) > 1, "so does a contention run");
+    let plain =
+        |seed: &u64| !sim::lander::git_change_mode(*seed) && !sim::lander::contention_mode(*seed);
+    for seed in (0..30).filter(plain) {
         assert_eq!(drained(seed), 0, "seed {seed}");
     }
 }
