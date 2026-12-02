@@ -2644,23 +2644,23 @@ Lane B:
   between the pin and the clone. Done: a sweep reaches it, and mapping it back to infrastructure by
   hand fails a checker or a counted outcome.
 - [x] **MOVE-NO-BACKOFF** (`7717e94`..`e8ed9c0`, landed by the server 2 December, held for sensitive
-  paths and approved on the vote; design DESIGN-1, review "Approve with changes" (head-of-line
-  accepted, submission order kept, every at-once pin updated); merge-path vote on `e8ed9c0`: voters
-  1 and 2 "Yes", voter 3 "Yes with should-fixes" (the runbook wording);
-  `~/tessel-orch-notes/2026-12-02/lane-a/move-no-backoff/` and `vote-move-backoff/`; as built:
-  `retry_after_move` sets `retry_at_ms` to a backoff of 2, 6, 18, then 54 seconds; `MAX_MAIN_MOVED`
-  stays 5; the claims behind wait; `docs/dogfood.md` and the outcomes table say so) — S,
-  `src/coordinator` (sensitive: a vote); from LAND-MAINMOVED-UNREACHABLE's VOTE-3 (a nit).
+  paths and a signature (`Submission`) and approved on the vote; design DESIGN-1, review "Approve
+  with changes" (head-of-line accepted, submission order kept, every at-once pin updated);
+  merge-path vote on `e8ed9c0`: voters 1 and 2 "Yes", voter 3 "Yes with should-fixes" (the runbook
+  wording); `~/tessel-orch-notes/2026-12-02/lane-a/move-no-backoff/` and `vote-move-backoff/`; as
+  built: `retry_after_move` sets `retry_at_ms` to a backoff of 2, 6, 18, then 54 seconds;
+  `MAX_MAIN_MOVED` stays 5; the claims behind wait; `docs/dogfood.md` and the outcomes table say so)
+  — S, `src/coordinator` (sensitive: a vote); from LAND-MAINMOVED-UNREACHABLE's VOTE-3 (a nit).
   `retry_after_move` sets no `retry_at`, so five fast pushes to main reject a submission in seconds
   as contention. The runbook's rule against merging pull requests during a landing covers it today.
   Decide whether a move backs off like an infrastructure retry; a test either way.
 - [ ] **CI-MUTANTS-SHARD-TIMEOUT** — S, CI (`.github/workflows/ci.yml`, by pull request); found 2
-  December: main's CI on `6e65bd3` (SIM-LAND-DOUBTED-OTHER-HEAD, about 860 lines in `src/sim`) went
-  red when "Slow lane, mutants shard 0/4" hit its 30-minute limit (`ci.yml` ~206) and was cancelled,
-  so "mutants on changed lines" failed with no result; every test job passed, and the rerun of shard
-  0 passed in 28 minutes 47 seconds. A large `src/sim` diff overruns one shard. Decide between more
-  shards, a longer limit for the mutants shards, and a per-mutant time cap. Done: a diff of that
-  size passes within the limit with room to spare.
+  December: main's CI on `6e65bd3` (SIM-LAND-DOUBTED-OTHER-HEAD, 757 added lines in `src/sim` and
+  865 in all) went red when "Slow lane, mutants shard 0/4" hit its 30-minute limit (`ci.yml` ~206)
+  and was cancelled, so "mutants on changed lines" failed with no result; every test job passed, and
+  the rerun of shard 0 passed in 28 minutes 47 seconds. A large `src/sim` diff overruns one shard.
+  Decide between more shards, a longer limit for the mutants shards, and a per-mutant time cap.
+  Done: a diff of that size passes within the limit with room to spare.
 - [x] **NOTE-FIELDS-ONE-LINE** (`35790d5`..`982f0ab`, landed by the server 29 November; Opus
   REVIEW-1 "Yes"; `~/tessel-orch-notes/2026-11-29/lane-b/note-fields-one-line/`; as built: each
   `--assume`, `--rejected` and `--evidence` entry is cut to 500 characters, marked `...[cut]` when
