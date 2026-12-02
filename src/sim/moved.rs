@@ -79,16 +79,7 @@ impl MovedObserver {
     pub fn observe(&mut self, sim: &Sim) {
         let claims = claims_of(sim);
         let now_ms = sim.now_ms();
-        // A crash reloads an older state: a `moved` that falls back and rises again is not a backoff.
-        if sim.crashes() == self.crashes_seen {
-            self.count_state(&claims, now_ms);
-        } else {
-            self.moved = claims
-                .iter()
-                .map(|(claim, held)| (claim.clone(), held.moved))
-                .collect();
-            self.crashes_seen = sim.crashes();
-        }
+        self.look_at_state(&claims, now_ms, sim.crashes());
         let (events, _) = sim.store().events();
         let mut contention = BTreeSet::new();
         let mut infrastructure = BTreeSet::new();
@@ -104,6 +95,20 @@ impl MovedObserver {
         }
         self.sites.rejected_as_contention = contention.len() as u64;
         self.sites.rejected_as_infrastructure = infrastructure.len() as u64;
+    }
+
+    /// `claims` as of `crashes` crashes of the host. A crash reloads an older state: a `moved` that
+    /// falls back and rises again is not a backoff, so a step that crashed only notes the counts.
+    fn look_at_state(&mut self, claims: &BTreeMap<String, ClaimMove>, now_ms: u64, crashes: u64) {
+        if crashes == self.crashes_seen {
+            self.count_state(claims, now_ms);
+        } else {
+            self.moved = claims
+                .iter()
+                .map(|(claim, held)| (claim.clone(), held.moved))
+                .collect();
+            self.crashes_seen = crashes;
+        }
     }
 
     fn count_state(&mut self, claims: &BTreeMap<String, ClaimMove>, now_ms: u64) {
@@ -218,6 +223,30 @@ mod tests {
         assert!(claim(0, None, true).waits_unmoved());
         assert!(!claim(1, None, true).waits_unmoved());
         assert!(!claim(0, None, false).waits_unmoved());
+    }
+
+    #[test]
+    fn a_step_that_crashed_only_notes_the_counts_and_a_calm_one_counts_the_rises() {
+        let mut seen = MovedObserver::default();
+        let with = |moved: u64| BTreeMap::from([("1".to_string(), claim(moved, Some(100), true))]);
+        seen.look_at_state(&with(2), 0, 0);
+        assert_eq!(
+            seen.sites().backoffs_started,
+            2,
+            "no crash: the rises count"
+        );
+        seen.look_at_state(&with(1), 1, 1);
+        assert_eq!(
+            seen.sites().backoffs_started,
+            2,
+            "a crash reloaded an older state"
+        );
+        seen.look_at_state(&with(2), 2, 1);
+        assert_eq!(
+            seen.sites().backoffs_started,
+            3,
+            "calm again: one rise from the reloaded 1"
+        );
     }
 
     #[test]
