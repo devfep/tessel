@@ -1463,6 +1463,11 @@ mod tests {
             }
         }
         assert_eq!(conflicts + empty + copies, 200);
+        assert_eq!(
+            (conflicts, empty, copies),
+            (29, 40, 131),
+            "the draws of this seed"
+        );
         assert!(
             (25..=60).contains(&conflicts),
             "{conflicts} conflicts of 200"
@@ -1472,6 +1477,28 @@ mod tests {
         let faults = lander.faults();
         assert_eq!(faults.get("git_copy_conflicts").copied(), Some(conflicts));
         assert_eq!(faults.get("git_copy_empty").copied(), Some(empty));
+    }
+
+    #[test]
+    fn only_a_git_change_run_copies_landed_work_again() {
+        let plain = (0..30)
+            .find(|seed| doubt_mode(*seed) && !git_change_mode(*seed))
+            .expect("a doubt-mode seed whose git does not change");
+        let (mut lander, base, head) = git_change_lander(plain);
+        lander.execute(&call(2, land(&base, &head)));
+        lander.chaos.as_mut().expect("chaos").generation += 1;
+        assert!(!lander.git_changed_since_landing("fork"));
+        let CallAnswer::Prepared {
+            base: main,
+            head: found,
+        } = lander.execute(&call(3, prepare("fork")))
+        else {
+            unreachable!("a prepare is answered Prepared")
+        };
+        assert_eq!(
+            main, found,
+            "a git that does not change finds the work on main"
+        );
     }
 
     #[test]
