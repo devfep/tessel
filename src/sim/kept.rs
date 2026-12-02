@@ -21,13 +21,14 @@ pub struct KeptSites {
     /// A pair the doubt keeps because a later `Land` replaced it.
     pub pair_kept: u64,
     /// A kept pair the core stopped keeping while the claim stayed in doubt: asked about, and not
-    /// on main.
+    /// on main. The clear at the end of a doubt is not one.
     pub pair_dropped: u64,
-    /// A `Land` of a head the doubt kept.
+    /// Distinct heads a doubt kept that a `Land` was then sent for (a resend is not another).
     pub kept_head_sent_to_land: u64,
     /// A head the doubt kept that is on main.
     pub kept_head_landed: u64,
-    /// A `Prepare` asked while a doubt held the most heads it keeps.
+    /// Times a claim's doubt held the most heads it keeps and a `Prepare` was then asked: once for
+    /// each time at the cap, however many `Prepare`s it takes.
     pub prepare_at_cap: u64,
     /// The most earlier heads any one doubt kept at once (not a sum: the largest of the runs).
     pub most_kept_at_once: u64,
@@ -63,6 +64,10 @@ pub struct KeptObserver {
     /// Every head any doubt has kept.
     ever_kept: BTreeSet<String>,
     landed: BTreeSet<String>,
+    /// The kept heads already counted as sent to `Land`: a resend is the same event.
+    sent: BTreeSet<String>,
+    /// The claims at the cap that a `Prepare` already counted, until they leave the cap.
+    capped: BTreeSet<String>,
     dispatches_seen: usize,
     crashes_seen: u64,
     sites: KeptSites,
@@ -102,7 +107,9 @@ impl KeptObserver {
         for (claim, doubt) in now {
             let before = self.kept.get(claim).map_or(0, |was| was.heads.len());
             self.sites.pair_kept += doubt.heads.len().saturating_sub(before) as u64;
-            self.sites.pair_dropped += before.saturating_sub(doubt.heads.len()) as u64;
+            if doubt.in_doubt {
+                self.sites.pair_dropped += before.saturating_sub(doubt.heads.len()) as u64;
+            }
             self.ever_kept.extend(doubt.heads.iter().cloned());
             self.sites.most_kept_at_once =
                 self.sites.most_kept_at_once.max(doubt.heads.len() as u64);
@@ -110,15 +117,26 @@ impl KeptObserver {
     }
 
     fn count_calls(&mut self, requests: &[&Request], now: &BTreeMap<String, ClaimDoubt>) {
-        let at_cap = now.values().any(|doubt| doubt.heads.len() >= KEPT_CAP);
+        self.capped.retain(|claim| {
+            now.get(claim)
+                .is_some_and(|doubt| doubt.heads.len() >= KEPT_CAP)
+        });
         for request in requests {
             match request {
                 Request::Land { head, .. } if self.ever_kept.contains(&head.0) => {
-                    self.sites.kept_head_sent_to_land += 1;
+                    self.sites.kept_head_sent_to_land +=
+                        u64::from(self.sent.insert(head.0.clone()));
                 }
-                Request::Prepare { .. } if at_cap => self.sites.prepare_at_cap += 1,
-                Request::Prepare { .. }
-                | Request::Test { .. }
+                Request::Prepare { claim, .. } => {
+                    let key = claim.0.to_string();
+                    let at_cap = now
+                        .get(&key)
+                        .is_some_and(|doubt| doubt.heads.len() >= KEPT_CAP);
+                    if at_cap && self.capped.insert(key) {
+                        self.sites.prepare_at_cap += 1;
+                    }
+                }
+                Request::Test { .. }
                 | Request::Land { .. }
                 | Request::Trial { .. }
                 | Request::ReadHead { .. }

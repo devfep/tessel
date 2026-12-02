@@ -56,6 +56,29 @@ const GIT_ROLLBACK_CHANCE: f64 = 0.25;
 /// doubt can pile up to the cap before one of them is sent to `Land` again and ends it.
 const GIT_ROLLBACK_FROM: u32 = 5;
 
+/// Of the `Prepare`s of work another git's head landed, how many conflict with their own landing
+/// (the lander refuses with the conflict) and how many leave nothing to add (the work is on main),
+/// out of a hundred; the rest make a second copy.
+const GIT_COPY_CONFLICT_PERCENT: usize = 20;
+const GIT_COPY_EMPTY_PERCENT: usize = 20;
+
+/// What a rebase of work that is already on main comes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Rebase {
+    Conflicts,
+    Empty,
+}
+
+/// The refusal a conflicting rebase gets.
+fn conflict_refused() -> CallAnswer {
+    CallAnswer::Refused {
+        refusal: Refusal::Conflict {
+            files: vec!["src/a.rs".to_string()],
+            total: None,
+        },
+    }
+}
+
 /// How long past the adapter's deadline for a `Land` a late copy of it runs, at least: the deadline
 /// answers `Unknown` and leaves the claim in doubt, the resend is told the candidate is missing,
 /// the core `Prepare`s the next head, and only then does the copy land its own.
@@ -584,11 +607,16 @@ impl Lander {
     /// already on main has nothing left to add: the head is main.
     fn prepare(&mut self, fork: &str) -> CallAnswer {
         if self.landed_forks.contains(fork) && !self.git_changed_since_landing(fork) {
-            let main = CommitId(self.main.clone());
-            return CallAnswer::Prepared {
-                base: main.clone(),
-                head: main,
-            };
+            return self.already_landed();
+        }
+        if self.landed_forks.contains(fork) {
+            // Another git replays the work onto the main that holds it: it may conflict with
+            // itself, leave nothing to add, or make a second copy.
+            match self.rebase_of_landed_work() {
+                Some(Rebase::Conflicts) => return conflict_refused(),
+                Some(Rebase::Empty) => return self.already_landed(),
+                None => {}
+            }
         }
         let head = candidate_head(&self.git_key(fork), &self.main);
         let generation = self.chaos.as_ref().map_or(0, |chaos| chaos.generation);
@@ -605,6 +633,30 @@ impl Lander {
             base: CommitId(self.main.clone()),
             head: CommitId(head),
         }
+    }
+
+    /// The fork commit's work is on main and a `Prepare` finds nothing to add: the head is main.
+    fn already_landed(&self) -> CallAnswer {
+        let main = CommitId(self.main.clone());
+        CallAnswer::Prepared {
+            base: main.clone(),
+            head: main,
+        }
+    }
+
+    /// What another git's rebase of landed work does, drawn: `None` is a second copy.
+    fn rebase_of_landed_work(&mut self) -> Option<Rebase> {
+        let chaos = self.chaos.as_mut()?;
+        let roll = chaos.git_rng.below(100);
+        if roll < GIT_COPY_CONFLICT_PERCENT {
+            chaos.bump("git_copy_conflicts");
+            return Some(Rebase::Conflicts);
+        }
+        if roll < GIT_COPY_CONFLICT_PERCENT + GIT_COPY_EMPTY_PERCENT {
+            chaos.bump("git_copy_empty");
+            return Some(Rebase::Empty);
+        }
+        None
     }
 
     /// The git is not the one that made the head that landed `fork`. The lander's rebase skips a commit only when
@@ -1309,13 +1361,12 @@ mod tests {
         );
 
         lander.chaos.as_mut().expect("chaos").generation += 1;
-        let CallAnswer::Prepared {
-            base: main,
-            head: copy,
-        } = lander.execute(&call(4, prepare("fork")))
-        else {
-            unreachable!("a prepare is answered Prepared")
-        };
+        let (main, copy) = (3..60)
+            .find_map(|id| match lander.execute(&call(id, prepare("fork"))) {
+                CallAnswer::Prepared { base, head } if base != head => Some((base, head)),
+                _ => None,
+            })
+            .expect("some Prepare of another git copies the work");
         assert_ne!(main, copy, "another git copies the work again");
         assert_eq!(lander.head_generation.get(&copy.0), Some(&1));
     }
@@ -1377,6 +1428,38 @@ mod tests {
         let (mut lander, base, head) = git_change_lander(plain);
         lander.plan(&call(2, land(&base, &head)), 0);
         assert!(!lander.chaos.as_ref().is_some_and(Chaos::changing_git));
+    }
+
+    #[test]
+    fn work_another_git_landed_may_conflict_leave_nothing_or_be_copied() {
+        let seed = (0..30)
+            .find(|seed| git_change_mode(*seed))
+            .expect("a git-change seed");
+        let mut lander = Lander::new().with_faults(seed);
+        let (base, head) = prepared_head(&mut lander, "fork");
+        lander.execute(&call(2, land(&base, &head)));
+        lander.chaos.as_mut().expect("chaos").generation += 1;
+        let (mut conflicts, mut empty, mut copies) = (0, 0, 0);
+        for id in 10..210 {
+            match lander.execute(&call(id, prepare("fork"))) {
+                CallAnswer::Refused {
+                    refusal: Refusal::Conflict { .. },
+                } => conflicts += 1,
+                CallAnswer::Prepared { base, head } if base == head => empty += 1,
+                CallAnswer::Prepared { .. } => copies += 1,
+                other => unreachable!("a prepare of landed work answered {other:?}"),
+            }
+        }
+        assert_eq!(conflicts + empty + copies, 200);
+        assert!(
+            (25..=60).contains(&conflicts),
+            "{conflicts} conflicts of 200"
+        );
+        assert!((25..=60).contains(&empty), "{empty} empty of 200");
+        assert!(copies > 80, "{copies} copies of 200");
+        let faults = lander.faults();
+        assert_eq!(faults.get("git_copy_conflicts").copied(), Some(conflicts));
+        assert_eq!(faults.get("git_copy_empty").copied(), Some(empty));
     }
 
     #[test]

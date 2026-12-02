@@ -1943,15 +1943,28 @@ fn a_seed_reaches_the_kept_head_sites_as_many_times_as_it_is_pinned_to() {
         }
     );
     assert_eq!(
-        sites(284),
+        sites(13),
         sim::kept::KeptSites {
             pair_kept: 5,
-            pair_dropped: 0,
-            kept_head_sent_to_land: 3,
-            kept_head_landed: 2,
-            prepare_at_cap: 4,
+            pair_dropped: 1,
+            kept_head_sent_to_land: 1,
+            kept_head_landed: 1,
+            prepare_at_cap: 1,
             most_kept_at_once: 4,
-        }
+        },
+        "a doubt that reaches the cap, lands a kept head and drops a pair it asked about"
+    );
+    assert_eq!(
+        sites(283),
+        sim::kept::KeptSites {
+            pair_kept: 4,
+            pair_dropped: 4,
+            kept_head_sent_to_land: 0,
+            kept_head_landed: 0,
+            prepare_at_cap: 0,
+            most_kept_at_once: 4,
+        },
+        "a doubt that asks about four kept pairs in turn and finds none on main"
     );
 }
 
