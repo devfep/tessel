@@ -1202,6 +1202,32 @@ fn reports_an_error_not_main_moved_when_main_cannot_be_fetched_for_the_ancestry_
     );
 }
 
+/// The step a failed read-back names, as the caller logs it; `None` for any other error.
+fn failed_step(error: &MergeError) -> Option<&'static str> {
+    let MergeError::Port(BoundaryError { operation, .. }) = error else {
+        return None;
+    };
+    Some(operation)
+}
+
+#[test]
+fn a_failed_read_back_names_the_step_that_failed() {
+    let fetch = Harness::new(Plan {
+        main_after_push: Some(racer()),
+        ..Plan::new().after_push(GitStep::Fetch, exit(128))
+    });
+    let error = merge_with(&fetch, &whole_repo(), MergePolicy::Submission)
+        .expect_err("a read-back that cannot fetch is not an answer");
+    assert_eq!(failed_step(&error), Some("fetch main"));
+    let ancestry = Harness::new(Plan {
+        main_after_push: Some(racer()),
+        ..Plan::new().git(GitStep::Ancestor, exit(128))
+    });
+    let error = merge_with(&ancestry, &whole_repo(), MergePolicy::Submission)
+        .expect_err("an ancestry question that failed is not a no");
+    assert_eq!(failed_step(&error), Some("check ancestry"));
+}
+
 #[test]
 fn reports_main_moved_when_the_ancestry_question_says_the_head_is_not_on_main() {
     let harness = Harness::new(Plan {

@@ -20,8 +20,11 @@
 //!    revoke it.
 //! 7. Decide the outcome from a read of main, never from the push's exit code: repo code ran and
 //!    can fake it. Main at `head` is `Merged`; at `base` it is `PushFailed`, or `PushRefused` when
-//!    git marked the push `[remote rejected]`; anywhere else it is `MainMoved`; unreadable is
-//!    `PushFailed`. Equality only: landing by ancestry is a later task.
+//!    git marked the push `[remote rejected]`; unreadable is `PushFailed`. Anywhere else the head
+//!    may still be on main under a later landing, so main is fetched again and asked by ancestry
+//!    (`git merge-base --is-ancestor`): exit 0 is `Merged`, exit 1 is `MainMoved`, and a failed
+//!    fetch or any other exit is a [`MergeError`] (the attempt did not finish; it is never read as
+//!    `MainMoved`).
 //! 8. Only if main was read at `head`: write the evidence record. The outcome stays `Merged`
 //!    whatever happens there.
 //!
