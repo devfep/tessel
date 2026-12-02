@@ -247,6 +247,18 @@ mod tests {
             3,
             "calm again: one rise from the reloaded 1"
         );
+        seen.look_at_state(&with(5), 3, 2);
+        assert_eq!(
+            seen.sites().backoffs_started,
+            3,
+            "a crash can reload a higher count too: it is noted, not counted"
+        );
+        seen.look_at_state(&with(5), 4, 2);
+        assert_eq!(
+            seen.sites().backoffs_started,
+            3,
+            "and nothing rose after it"
+        );
     }
 
     #[test]
