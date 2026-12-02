@@ -878,15 +878,15 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); SIM-LAND-DOUBTED-OTHER-HEAD
-(lane B, fix pass after its review), then MOVE-NO-BACKOFF (lane A), SIM-PREPARE-MAIN-MOVED,
-SIM-COPY-DRAW-PER-TRIPLE and LANDER-MERGE-DOC-ANCESTRY; LANE-GATE-MUTANTS' other half (the
-orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the
-dogfood upgrade (which brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the
-doubted-head fixes to the deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the
-dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then
-P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local connections on
-a world-writable socket; he closes it before the accounts move.
+**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); then SIM-COPY-DRAW-PER-TRIPLE
+(lane B, in review), LANDER-MERGE-DOC-ANCESTRY (lane A), SIM-PREPARE-MAIN-MOVED and
+CI-MUTANTS-SHARD-TIMEOUT; LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md`
+in every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which brings
+LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the deployed
+build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS
+and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done
+check). Felix's Homebrew postgres trusts local connections on a world-writable socket; he closes it
+before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2566,19 +2566,29 @@ Lane B:
   only. Lane B takes it after NOTE-FIELDS-ONE-LINE (brief
   `~/tessel-orch-notes/2026-11-29/lane-b/adapter-panic-log-race/`). Done: with the race made likely
   by hand, the old test fails some of 20 runs and the new one none.
-- [ ] **SIM-LAND-DOUBTED-OTHER-HEAD** — S, `src/sim`; from LAND-MOVED-DOUBTED-HEAD's VOTE-3. Its
-  Land-stage site (a `MainMoved` for a fenced claim whose doubted head differs from the `Land`'s)
-  never fired in a 300-seed sweep; only its unit test covers it. Simulator traffic that sends a
-  `Land` of another head while in doubt and then moves main. Done: a seed sweep reaches the site,
-  and removing its reconcile fails a checker. Widened 29 November by LAND-DOUBTED-HEADS-KEPT's
-  VOTE-3: that row's kept-head sites (a pair kept, a pair dropped, a kept head `Landed`, a kept head
-  sent straight to `Land`, the cap's wait) all counted 0 in a 300-seed sweep, because the
-  simulator's lander never makes a second head at one base; the same traffic should make one (a
-  `Land` in doubt, then a new head on the same base), and the sweep should reach those sites.
-  Narrowed 29 November by the lane's plan, checked against the code: the Land-stage site cannot fire
-  through `tessel-server` (LAND-MAINMOVED-UNREACHABLE), so this row covers the kept-head sites;
-  Done: a sweep reaches each, and removing a kept-head safeguard by hand makes a checker fail on a
-  recorded seed.
+- [x] **SIM-LAND-DOUBTED-OTHER-HEAD** (`421a98c`..`6e65bd3`, eleven commits, landed by the server 2
+  December, held for signatures only (`Chaos`, `Lander`, `Run`) and approved on the review; Opus
+  REVIEW-1 "Yes with should-fixes" on `1dc5fbb`, fix pass 1, re-check 1 "Yes" on `29b0525`, then
+  rebased with all ten commits `=` and one match arm for `CallAnswer::MainMoved`; claim 272 replaced
+  268, which lapsed on 30 November;
+  `~/tessel-orch-notes/2026-11-29/lane-b/sim-land-doubted-other-head/`; as built: a seeded
+  git-change fault in a third of the seeds, doubted `Land`s that land late, copies of landed work
+  answered 20% conflict, 20% empty, 60% copy; counters from stored state (300 seeds: kept 333,
+  dropped 40, sent to `Land` 36, landed 42, at the cap 34); removing a kept-head safeguard fails I3
+  on seeds 7, 8, 104 and I6 on 236. Main's CI on `6e65bd3` went red once on a mutants shard's
+  30-minute limit (CI-MUTANTS-SHARD-TIMEOUT) and passed on rerun) — S, `src/sim`; from
+  LAND-MOVED-DOUBTED-HEAD's VOTE-3. Its Land-stage site (a `MainMoved` for a fenced claim whose
+  doubted head differs from the `Land`'s) never fired in a 300-seed sweep; only its unit test covers
+  it. Simulator traffic that sends a `Land` of another head while in doubt and then moves main.
+  Done: a seed sweep reaches the site, and removing its reconcile fails a checker. Widened 29
+  November by LAND-DOUBTED-HEADS-KEPT's VOTE-3: that row's kept-head sites (a pair kept, a pair
+  dropped, a kept head `Landed`, a kept head sent straight to `Land`, the cap's wait) all counted 0
+  in a 300-seed sweep, because the simulator's lander never makes a second head at one base; the
+  same traffic should make one (a `Land` in doubt, then a new head on the same base), and the sweep
+  should reach those sites. Narrowed 29 November by the lane's plan, checked against the code: the
+  Land-stage site cannot fire through `tessel-server` (LAND-MAINMOVED-UNREACHABLE), so this row
+  covers the kept-head sites; Done: a sweep reaches each, and removing a kept-head safeguard by hand
+  makes a checker fail on a recorded seed.
 - [x] **LAND-MAINMOVED-UNREACHABLE** (`f9631eb`..`f33b5f2`, landed by the server 2 December, held
   and approved on the vote; design DESIGN-1 (option b), review "Approve with changes": a lander
   `MainMoved` at `Land` does not prove the push missed, so `Land` stays `Unknown`; merge-path vote
@@ -2633,11 +2643,24 @@ Lane B:
   path at `Prepare` is covered by host tests only. Make the sim lander answer it when main moved
   between the pin and the clone. Done: a sweep reaches it, and mapping it back to infrastructure by
   hand fails a checker or a counted outcome.
-- [ ] **MOVE-NO-BACKOFF** — S, `src/coordinator` (sensitive: a vote); from
-  LAND-MAINMOVED-UNREACHABLE's VOTE-3 (a nit). `retry_after_move` sets no `retry_at`, so five fast
-  pushes to main reject a submission in seconds as contention. The runbook's rule against merging
-  pull requests during a landing covers it today. Decide whether a move backs off like an
-  infrastructure retry; a test either way.
+- [x] **MOVE-NO-BACKOFF** (`7717e94`..`e8ed9c0`, landed by the server 2 December, held for sensitive
+  paths and a signature (`Submission`) and approved on the vote; design DESIGN-1, review "Approve
+  with changes" (head-of-line accepted, submission order kept, every at-once pin updated);
+  merge-path vote on `e8ed9c0`: voters 1 and 2 "Yes", voter 3 "Yes with should-fixes" (the runbook
+  wording); `~/tessel-orch-notes/2026-12-02/lane-a/move-no-backoff/` and `vote-move-backoff/`; as
+  built: `retry_after_move` sets `retry_at_ms` to a backoff of 2, 6, 18, then 54 seconds;
+  `MAX_MAIN_MOVED` stays 5; the claims behind wait; `docs/dogfood.md` and the outcomes table say so)
+  — S, `src/coordinator` (sensitive: a vote); from LAND-MAINMOVED-UNREACHABLE's VOTE-3 (a nit).
+  `retry_after_move` sets no `retry_at`, so five fast pushes to main reject a submission in seconds
+  as contention. The runbook's rule against merging pull requests during a landing covers it today.
+  Decide whether a move backs off like an infrastructure retry; a test either way.
+- [ ] **CI-MUTANTS-SHARD-TIMEOUT** — S, CI (`.github/workflows/ci.yml`, by pull request); found 2
+  December: main's CI on `6e65bd3` (SIM-LAND-DOUBTED-OTHER-HEAD, 757 added lines in `src/sim` and
+  865 in all) went red when "Slow lane, mutants shard 0/4" hit its 30-minute limit (`ci.yml` ~206)
+  and was cancelled, so "mutants on changed lines" failed with no result; every test job passed, and
+  the rerun of shard 0 passed in 28 minutes 47 seconds. A large `src/sim` diff overruns one shard.
+  Decide between more shards, a longer limit for the mutants shards, and a per-mutant time cap.
+  Done: a diff of that size passes within the limit with room to spare.
 - [x] **NOTE-FIELDS-ONE-LINE** (`35790d5`..`982f0ab`, landed by the server 29 November; Opus
   REVIEW-1 "Yes"; `~/tessel-orch-notes/2026-11-29/lane-b/note-fields-one-line/`; as built: each
   `--assume`, `--rejected` and `--evidence` entry is cut to 500 characters, marked `...[cut]` when
