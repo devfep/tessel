@@ -1976,3 +1976,28 @@ fn only_a_run_whose_git_changes_drains_after_its_traffic() {
         assert_eq!(drained(seed), 0, "seed {seed}");
     }
 }
+
+#[test]
+fn the_sweep_reaches_the_contention_path_of_the_merge() {
+    let mut total = sim::moved::MovedSites::default();
+    for seed in 0..KEPT_SWEEP_SEEDS {
+        total.add(&sim::run_seed(seed, Variant::Correct, &[]).moved);
+    }
+    println!("{KEPT_SWEEP_SEEDS} seeds: {total:?}");
+    assert!(
+        total.prepares_answered > 0,
+        "no Prepare was answered MainMoved: {total:?}"
+    );
+    assert!(
+        total.backoffs_started > 0,
+        "no move started a backoff: {total:?}"
+    );
+    assert!(
+        total.held_behind_a_move > 0,
+        "no claim waited behind a move: {total:?}"
+    );
+    assert!(
+        total.rejected_as_contention > 0,
+        "no claim was rejected as contention: {total:?}"
+    );
+}

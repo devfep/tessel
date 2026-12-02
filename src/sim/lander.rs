@@ -42,6 +42,21 @@ pub fn git_change_mode(seed: u64) -> bool {
     doubt_mode(seed) && (seed / DOUBT_MODE_EVERY).is_multiple_of(GIT_CHANGE_EVERY)
 }
 
+/// Out of the seeds that are not in doubt mode, those whose lander answers a `Prepare` that main
+/// moved under (`contention_mode`): one in four of the non-doubt thirds (`seed / 3` leaves 1 mod 4),
+/// so the pinned regression seeds (5000397, 2796343632: `seed / 3` leaves 3 and 0), the doubt-mode
+/// seeds and the git-change seeds keep their draws.
+const CONTENTION_EVERY: u64 = 4;
+
+/// Whether `seed` runs with a lander that says main moved under a `Prepare`.
+pub fn contention_mode(seed: u64) -> bool {
+    !doubt_mode(seed) && (seed / DOUBT_MODE_EVERY) % CONTENTION_EVERY == 1
+}
+
+/// The most consecutive `Prepare`s of one fork commit a contention run answers `MainMoved`. The
+/// core rejects the claim at its fifth, `MAX_MAIN_MOVED`, so a streak of five or six reaches that.
+const MOST_MOVES_UNDER_A_FORK: usize = 6;
+
 /// The most times the git changes in one run: each change gives the next `Prepare` of a fork a new
 /// head, so it bounds how many heads one doubt can collect (five need four changes).
 const MAX_GIT_CHANGES: u32 = 9;
@@ -178,6 +193,13 @@ struct Chaos {
     refused_heads: BTreeSet<String>,
     /// The heads whose next `Land` loses its candidate, so that it is answered `CandidateMissing`.
     lose_candidate_of: BTreeSet<String>,
+    /// The lander says main moved under a `Prepare` (`contention_mode`).
+    contention: bool,
+    /// Draws of the contention faults, apart from `rng` so that no other seed's draws move.
+    contention_rng: Rng,
+    /// How many more `Prepare`s of each fork commit are answered `MainMoved`; a fork is in the map
+    /// once its streak was drawn.
+    moves_left: BTreeMap<String, usize>,
     /// The git changes under the run (`git_change_mode`).
     git_changes: bool,
     /// Draws of the git-change faults, apart from `rng` so that no other seed's draws move.
@@ -305,6 +327,9 @@ impl Lander {
             doubt_mode: doubt_mode(seed),
             refused_heads: BTreeSet::new(),
             lose_candidate_of: BTreeSet::new(),
+            contention: contention_mode(seed),
+            contention_rng: Rng::new(seed ^ 0x6d6f_7665_6421),
+            moves_left: BTreeMap::new(),
             git_changes: git_change_mode(seed),
             git_rng: Rng::new(seed ^ 0x6769_7463_6867),
             generation: 0,
@@ -611,6 +636,9 @@ impl Lander {
     /// Rebase the fork commit onto main and keep the head. Nothing lands. A fork commit that is
     /// already on main has nothing left to add: the head is main.
     fn prepare(&mut self, fork: &str) -> CallAnswer {
+        if self.main_moves_under_prepare(fork) {
+            return CallAnswer::MainMoved;
+        }
         if self.landed_forks.contains(fork) && !self.git_changed_since_landing(fork) {
             return self.already_landed();
         }
@@ -638,6 +666,36 @@ impl Lander {
             base: CommitId(self.main.clone()),
             head: CommitId(head),
         }
+    }
+
+    /// In a contention run, someone else pushes to main between the lander's pin and its clone: the
+    /// push is made, so main really moved, and the `Prepare` makes no candidate. A fork's first
+    /// `Prepare` draws how many times in a row that happens to it (none, half the time).
+    fn main_moves_under_prepare(&mut self, fork: &str) -> bool {
+        let Some(chaos) = self.chaos.as_mut().filter(|chaos| chaos.contention) else {
+            return false;
+        };
+        if !chaos.moves_left.contains_key(fork) {
+            let streak = if chaos.contention_rng.chance(0.5) {
+                1 + chaos.contention_rng.below(MOST_MOVES_UNDER_A_FORK)
+            } else {
+                0
+            };
+            chaos.moves_left.insert(fork.to_string(), streak);
+        }
+        let Some(left) = chaos.moves_left.get_mut(fork).filter(|left| **left > 0) else {
+            return false;
+        };
+        *left -= 1;
+        chaos.bump("prepare_main_moved");
+        let head = candidate_head("someone else", &self.main);
+        let parent = std::mem::replace(&mut self.main, head.clone());
+        self.history.push(Landing {
+            head,
+            parent,
+            fork: None,
+        });
+        true
     }
 
     /// The fork commit's work is on main and a `Prepare` finds nothing to add: the head is main.
@@ -1067,7 +1125,7 @@ mod tests {
     #[test]
     fn a_land_that_arrives_after_a_later_landing_is_refused_and_counted_as_late() {
         let mut counted = false;
-        for seed in 0..200 {
+        for seed in (0..200).filter(|seed| !contention_mode(*seed)) {
             let mut lander = Lander::new().with_faults(seed);
             let (base, first) = prepared_head(&mut lander, "f1");
             let (_, second) = prepared_head(&mut lander, "f2");
@@ -1114,7 +1172,7 @@ mod tests {
     #[test]
     fn a_test_of_a_head_whose_candidate_is_gone_may_be_reported_as_passing() {
         let mut stale = false;
-        for seed in 0..50 {
+        for seed in (0..50).filter(|seed| !contention_mode(*seed)) {
             let mut lander = Lander::new().with_faults(seed);
             let (_, head) = prepared_head(&mut lander, "f1");
             lander.candidates.remove(&head);
@@ -1303,7 +1361,7 @@ mod tests {
             changed > 15,
             "{changed} of the git-change seeds changed their git"
         );
-        for seed in (0..60).filter(|seed| !git_change_mode(*seed)) {
+        for seed in (0..60).filter(|seed| !git_change_mode(*seed) && !contention_mode(*seed)) {
             let (lander, first, second, _) = second_prepare_after_a_doubted_land(seed);
             assert!(!lander.faults().contains_key("git_changed"), "seed {seed}");
             if !lander.faults().contains_key("pushed_to_main") {
@@ -1570,6 +1628,60 @@ mod tests {
     }
 
     #[test]
+    fn the_contention_die_picks_one_in_four_of_the_non_doubt_thirds() {
+        let picked: Vec<u64> = (0..50).filter(|seed| contention_mode(*seed)).collect();
+        assert_eq!(picked, [3, 15, 27, 39]);
+        assert!(picked
+            .iter()
+            .all(|seed| !doubt_mode(*seed) && !git_change_mode(*seed)));
+        for pinned in [5_000_397, 2_796_343_632] {
+            assert!(
+                !contention_mode(pinned),
+                "the pinned seed {pinned} keeps its draws"
+            );
+        }
+    }
+
+    #[test]
+    fn a_contention_run_answers_a_streak_of_prepares_main_moved_and_main_really_moves() {
+        let mut streaks = BTreeSet::new();
+        for seed in (0..300).filter(|seed| contention_mode(*seed)) {
+            let mut lander = Lander::new().with_faults(seed);
+            let before = lander.main().to_string();
+            let mut streak = 0;
+            while lander.execute(&call(1 + streak, prepare("fork"))) == CallAnswer::MainMoved {
+                streak += 1;
+                assert_ne!(lander.main(), before, "an outside push moved main");
+                assert!(streak <= MOST_MOVES_UNDER_A_FORK as u64, "seed {seed}");
+            }
+            assert_eq!(
+                lander
+                    .faults()
+                    .get("prepare_main_moved")
+                    .copied()
+                    .unwrap_or(0),
+                streak
+            );
+            streaks.insert(streak);
+        }
+        let all: BTreeSet<u64> = (0..=MOST_MOVES_UNDER_A_FORK as u64).collect();
+        assert_eq!(streaks, all, "every streak, none included, is drawn");
+    }
+
+    #[test]
+    fn a_lander_outside_contention_mode_never_answers_main_moved() {
+        for seed in (0..60).filter(|seed| !contention_mode(*seed)) {
+            let mut lander = Lander::new().with_faults(seed);
+            for id in 0..20 {
+                assert_ne!(
+                    lander.execute(&call(id, prepare("fork"))),
+                    CallAnswer::MainMoved
+                );
+            }
+        }
+    }
+
+    #[test]
     fn nobody_else_moves_main_while_the_git_is_still_changing() {
         let (mut lander, base, head) = (0..400)
             .filter(|seed| git_change_mode(*seed))
@@ -1713,7 +1825,7 @@ mod tests {
     #[test]
     fn the_tests_of_a_flaky_head_alternate_between_passing_and_failing() {
         let mut flaky = 0;
-        for seed in 0..400 {
+        for seed in (0..400).filter(|seed| !contention_mode(*seed)) {
             let mut lander = Lander::new().with_faults(seed);
             let (base, head) = prepared_head(&mut lander, "f1");
             let test = |lander: &mut Lander, n| {

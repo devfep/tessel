@@ -36,6 +36,8 @@ pub struct Traffic {
     next_req: u64,
     /// A doubt of the merge in flight is waited out: see `lander::doubt_mode`.
     doubt_mode: bool,
+    /// A claim that waits out the backoff of a move is waited for: see `lander::contention_mode`.
+    contention_mode: bool,
 }
 
 impl Traffic {
@@ -45,6 +47,7 @@ impl Traffic {
             moments: Rng::new(seed ^ 0x6d6f_6d65_6e74),
             next_req: 1,
             doubt_mode: crate::sim::lander::doubt_mode(seed),
+            contention_mode: crate::sim::lander::contention_mode(seed),
         }
     }
 
@@ -59,6 +62,9 @@ impl Traffic {
             finished = sim.quiet();
         }
         if self.doubt_mode && sim.merge_in_doubt() {
+            sim.jump_to_wake();
+        }
+        if self.contention_mode && crate::sim::moved::waiting_out_a_move(sim) {
             sim.jump_to_wake();
         }
         self.act(sim, agent);

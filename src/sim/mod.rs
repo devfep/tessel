@@ -16,6 +16,7 @@ pub mod driver;
 pub mod kept;
 pub mod lander;
 pub mod merge_check;
+pub mod moved;
 pub mod rng;
 pub mod store;
 pub mod traffic;
@@ -124,6 +125,8 @@ pub struct Run {
     pub kept: kept::KeptSites,
     /// How many times the clock jumped to the next wake after the traffic ended (`DRAIN_STEPS`).
     pub drained: usize,
+    /// How often the run reached the contention path (`moved`).
+    pub moved: moved::MovedSites,
 }
 
 fn host_config() -> HostConfig {
@@ -143,6 +146,7 @@ pub fn run_seed(seed: u64, variant: Variant, enabled: &[Checker]) -> Run {
     sim.inject_merge_faults(seed);
     let mut traffic = traffic::Traffic::new(seed);
     let mut kept = kept::KeptObserver::default();
+    let mut moved = moved::MovedObserver::default();
     let mut violations = Vec::new();
     let mut steps = 0;
     for _ in 0..STEPS {
@@ -155,12 +159,13 @@ pub fn run_seed(seed: u64, variant: Variant, enabled: &[Checker]) -> Run {
         }
         violations.extend(check::run(&sim, enabled));
         kept.observe(&sim);
+        moved.observe(&sim);
         if !violations.is_empty() {
             break;
         }
     }
     let mut drained = 0;
-    if violations.is_empty() && lander::git_change_mode(seed) {
+    if violations.is_empty() && (lander::git_change_mode(seed) || lander::contention_mode(seed)) {
         for _ in 0..DRAIN_STEPS {
             if sim.wake().is_none() {
                 break;
@@ -170,6 +175,7 @@ pub fn run_seed(seed: u64, variant: Variant, enabled: &[Checker]) -> Run {
             sim.quiet();
             violations.extend(check::run(&sim, enabled));
             kept.observe(&sim);
+            moved.observe(&sim);
             if !violations.is_empty() {
                 break;
             }
@@ -193,6 +199,16 @@ pub fn run_seed(seed: u64, variant: Variant, enabled: &[Checker]) -> Run {
         failpoints: sim.struck().to_vec(),
         kept: kept.sites(),
         drained,
+        moved: {
+            let mut sites = moved.sites();
+            sites.prepares_answered = sim
+                .lander()
+                .faults()
+                .get("prepare_main_moved")
+                .copied()
+                .unwrap_or(0);
+            sites
+        },
     }
 }
 
