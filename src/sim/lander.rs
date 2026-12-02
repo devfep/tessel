@@ -43,14 +43,13 @@ pub fn git_change_mode(seed: u64) -> bool {
 }
 
 /// Out of the seeds that are not in doubt mode, those whose lander answers a `Prepare` that main
-/// moved under (`contention_mode`): one in four of the non-doubt thirds (`seed / 3` leaves 1 mod 4),
-/// so the pinned regression seeds (5000397, 2796343632: `seed / 3` leaves 3 and 0), the doubt-mode
+/// moved under (`contention_mode`): one in four of the non-doubt thirds (`seed % 12` is 3), so the pinned regression seeds (5000397, 2796343632: `seed / 3` leaves 3 and 0), the doubt-mode
 /// seeds and the git-change seeds keep their draws.
 const CONTENTION_EVERY: u64 = 4;
 
 /// Whether `seed` runs with a lander that says main moved under a `Prepare`.
 pub fn contention_mode(seed: u64) -> bool {
-    !doubt_mode(seed) && (seed / DOUBT_MODE_EVERY) % CONTENTION_EVERY == 1
+    seed % (DOUBT_MODE_EVERY * CONTENTION_EVERY) == DOUBT_MODE_EVERY
 }
 
 /// The most consecutive `Prepare`s of one fork commit a contention run answers `MainMoved`. The
@@ -1666,6 +1665,20 @@ mod tests {
         }
         let all: BTreeSet<u64> = (0..=MOST_MOVES_UNDER_A_FORK as u64).collect();
         assert_eq!(streaks, all, "every streak, none included, is drawn");
+    }
+
+    #[test]
+    fn the_first_fork_of_each_contention_seed_draws_its_pinned_streak() {
+        let streak_of = |seed: u64| {
+            let mut lander = Lander::new().with_faults(seed);
+            let mut streak = 0;
+            while lander.execute(&call(1 + streak, prepare("fork"))) == CallAnswer::MainMoved {
+                streak += 1;
+            }
+            streak
+        };
+        let streaks: Vec<u64> = [3, 15, 27, 39, 51, 63, 75, 87].map(streak_of).to_vec();
+        assert_eq!(streaks, [4, 3, 0, 1, 3, 4, 0, 3]);
     }
 
     #[test]

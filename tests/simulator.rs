@@ -2004,3 +2004,29 @@ fn the_sweep_reaches_the_contention_path_of_the_merge() {
         "no claim was rejected as contention: {total:?}"
     );
 }
+
+#[test]
+fn a_contention_seed_reaches_the_contention_sites_as_many_times_as_it_is_pinned_to() {
+    let moved = |seed| sim::run_seed(seed, Variant::Correct, &[]).moved;
+    assert_eq!(
+        moved(75),
+        sim::moved::MovedSites {
+            prepares_answered: 8,
+            rejected_as_contention: 1,
+            rejected_as_infrastructure: 0,
+            backoffs_started: 8,
+            held_behind_a_move: 6,
+        },
+        "a claim moved five times is rejected as contention, never as infrastructure"
+    );
+    assert_eq!(
+        moved(99),
+        sim::moved::MovedSites {
+            prepares_answered: 17,
+            rejected_as_contention: 1,
+            rejected_as_infrastructure: 0,
+            backoffs_started: 15,
+            held_behind_a_move: 15,
+        }
+    );
+}

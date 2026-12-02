@@ -174,6 +174,29 @@ mod tests {
     }
 
     #[test]
+    fn two_runs_add_field_by_field() {
+        let one = MovedSites {
+            prepares_answered: 1,
+            rejected_as_contention: 2,
+            rejected_as_infrastructure: 3,
+            backoffs_started: 4,
+            held_behind_a_move: 5,
+        };
+        let mut total = one;
+        total.add(&one);
+        assert_eq!(
+            total,
+            MovedSites {
+                prepares_answered: 2,
+                rejected_as_contention: 4,
+                rejected_as_infrastructure: 6,
+                backoffs_started: 8,
+                held_behind_a_move: 10,
+            }
+        );
+    }
+
+    #[test]
     fn a_claim_backs_off_until_its_retry_time_and_only_after_a_move() {
         assert!(claim(1, Some(10), true).is_backing_off(9));
         assert!(
