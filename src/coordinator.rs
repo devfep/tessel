@@ -182,7 +182,8 @@ struct Submission {
     /// Infrastructure failures so far.
     #[serde(default)]
     infra_failures: u32,
-    /// Not dispatched before this instant: the backoff after an infrastructure failure.
+    /// Not dispatched before this instant: the backoff after an infrastructure failure or after
+    /// main moved under the merge.
     #[serde(default)]
     retry_at_ms: Option<u64>,
     /// Main's head at the first dispatch whose answer was lost or unusable (a restart, a timeout,

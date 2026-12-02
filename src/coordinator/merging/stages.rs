@@ -608,7 +608,9 @@ fn main_moved_answered_to_a_test_or_a_land_dispatches_a_fresh_prepare_without_a_
             "{:?}",
             dispatch.stage
         );
-        let again = c.begin_merge(NOW + 5).expect("dispatched again");
+        let again = c
+            .begin_merge(retry_at(&c, claim))
+            .expect("dispatched again");
         assert_eq!(again.stage, MergeStage::Prepare);
     }
 }
@@ -780,7 +782,9 @@ fn a_reconcile_that_finds_main_elsewhere_goes_back_to_prepare_and_the_doubt_is_o
         (1, 0),
         "counted as contention"
     );
-    let prepare = c.begin_merge(NOW + 10_000).expect("dispatched at once");
+    let prepare = c
+        .begin_merge(retry_at(&c, claim))
+        .expect("dispatched after the backoff");
     assert_eq!(prepare.stage, MergeStage::Prepare);
     assert!(prepare.id > land.id, "a new dispatch id");
 }
@@ -806,7 +810,9 @@ fn a_land_that_lost_its_lease_answers_unknown_and_does_not_loop() {
             main: Some(commit(MOVED)),
         };
         c.reconcile_outcome(reconcile.id, &elsewhere, NOW + 10_000);
-        let prepare = c.begin_merge(NOW + 10_000).expect("dispatched again");
+        let prepare = c
+            .begin_merge(retry_at(&c, claim))
+            .expect("dispatched again");
         assert_eq!(prepare.stage, MergeStage::Prepare, "round {round}");
         let test = next_after(&mut c, &prepare, &prepared());
         let land = next_after(&mut c, &test, &MergeOutcome::Tested {});
@@ -1978,7 +1984,7 @@ fn a_refused_prepare_in_doubt_with_main_elsewhere_ends_the_doubt_and_the_next_pr
     let work = work(&c, claim);
     assert_eq!((work.in_doubt, work.moved), (false, 1));
     assert_eq!(work.doubted_land, None);
-    let again = c.begin_merge(NOW + 40_000).expect("a fresh Prepare");
+    let again = c.begin_merge(retry_at(&c, claim)).expect("a fresh Prepare");
     assert_eq!(again.stage, MergeStage::Prepare);
     let effects = c.merge_outcome(again.id, &conflict(), NOW + 40_001);
     assert!(rejected(&effects), "no late Land can put it on main now");

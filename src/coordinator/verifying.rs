@@ -952,14 +952,11 @@ mod tests {
             &MergeOutcome::MainMoved {},
             due,
         );
+        let retry = due + crate::merge::move_backoff_ms(1);
         trunk_moves_to(&mut c, MAIN2, due + 1);
-        c.begin_merge(due + 1)
-            .expect("main moved: dispatched at once");
-        c.settle_merge(
-            c.merge_flight_id(challenger),
-            &already_merged(OTHER),
-            due + 1,
-        );
+        c.begin_merge(retry)
+            .expect("main moved: dispatched after the backoff");
+        c.settle_merge(c.merge_flight_id(challenger), &already_merged(OTHER), retry);
 
         assert_eq!(pending(&c), 1);
         assert_eq!(c.state.verifications[0].before, CommitId(MAIN.into()));

@@ -26,7 +26,7 @@ use proptest::test_runner::TestRunner;
 use crate::coordinator::verifying::{Subject, Verification};
 use crate::coordinator::{Config, Coordinator, Effect, MergeStage, Reconciliation};
 use crate::merge::{
-    infra_backoff_ms, MergeOutcome, RuleKind, StepExit, TrialOutcome, TrialReport,
+    infra_backoff_ms, move_backoff_ms, MergeOutcome, RuleKind, StepExit, TrialOutcome, TrialReport,
     MAX_INFRA_RETRIES, MAX_MAIN_MOVED, MERGE_WATCHDOG_MS,
 };
 use crate::protocol::{
@@ -123,8 +123,8 @@ enum Answer {
 }
 
 /// What an answer means for the claim, written from the documented rules: `merged` lands it,
-/// verified rejections send it back, `main_moved` retries at once, anything that did not finish
-/// is an infrastructure failure (`src/merge.rs`, `MergeOutcome`).
+/// verified rejections send it back, `main_moved` retries after its backoff, anything that did not
+/// finish is an infrastructure failure (`src/merge.rs`, `MergeOutcome`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Class {
     Landed,
@@ -1449,13 +1449,6 @@ fn answer_unsettled(world: &mut World, claim: u64, answer: Answer) -> Vec<Effect
     assert!(world.live(claim), "the claim in flight is still queued");
     advance_to(world, answer.stage());
     let flight = world.model.inflight.expect("the merge is still in flight");
-    let retry_before = world
-        .core
-        .state
-        .claims
-        .get(&claim)
-        .and_then(|held| held.work.as_ref())
-        .and_then(|work| work.retry_at_ms);
     let owed = owed_verifications(world, claim);
     let effects = world
         .core
@@ -1478,7 +1471,7 @@ fn answer_unsettled(world: &mut World, claim: u64, answer: Answer) -> Vec<Effect
         !world.core.has_merge_in_flight(),
         "the answer left a marker behind"
     );
-    expect_class(world, claim, (class, false), &effects, retry_before);
+    expect_class(world, claim, (class, false), &effects);
     effects
 }
 
@@ -1532,7 +1525,7 @@ fn reconcile_moved(world: &mut World) -> Vec<Effect> {
     world.model.inflight = None;
     assert!(!world.core.has_merge_in_flight());
     world.model.doubt.remove(&flight.claim);
-    expect_class(world, flight.claim, (Class::Moved, false), &effects, None);
+    expect_class(world, flight.claim, (Class::Moved, false), &effects);
     effects
 }
 
@@ -1691,13 +1684,7 @@ fn late_answer(world: &mut World, pick: usize, answer: Answer) -> Vec<Effect> {
 }
 
 /// What `class` must have done to a live claim.
-fn expect_class(
-    world: &mut World,
-    claim: u64,
-    (class, doubt): (Class, bool),
-    effects: &[Effect],
-    retry_before: Option<u64>,
-) {
+fn expect_class(world: &mut World, claim: u64, (class, doubt): (Class, bool), effects: &[Effect]) {
     let merged_events = kinds(effects)
         .into_iter()
         .filter(|kind| matches!(kind, EventKind::Merged { claim: c, .. } if c.0 == claim))
@@ -1739,35 +1726,43 @@ fn expect_class(
                     world.live(claim),
                     "check 4: still queued after {moved} main-moved"
                 );
-                assert_redispatched_at_once(world, claim, retry_before);
+                assert_backed_off(world, claim, moved);
             }
         }
         Class::Infra => expect_infra(world, claim, (merged_events, rejected_events), doubt),
     }
 }
 
-/// `src/merge.rs`: a `main_moved` answer "re-dispatches the claim at once", so it sets no backoff
-/// and the next `begin_merge` returns the same claim.
-fn assert_redispatched_at_once(world: &World, claim: u64, retry_before: Option<u64>) {
+/// `src/merge.rs`: a `main_moved` answer re-dispatches the claim after `move_backoff_ms(moved)`:
+/// `retry_at_ms` is that long after the answer, the next `begin_merge` waits while the claim is the
+/// head of the queue (the claims behind it wait too), and returns the claim once it is due.
+fn assert_backed_off(world: &World, claim: u64, moved: u32) {
+    let due = world.now + move_backoff_ms(moved);
     let retry_after = world.core.state.claims[&claim]
         .work
         .as_ref()
         .and_then(|work| work.retry_at_ms);
-    assert_eq!(
-        retry_after, retry_before,
-        "check 4: main_moved set a backoff"
-    );
+    assert_eq!(retry_after, Some(due), "check 4: main_moved set no backoff");
+    let head = world.head_of_queue();
     let next = world.core.clone().begin_merge(world.now);
-    let expected = if world.slot_due() {
+    let expected = if world.slot_due() || head == Some(claim) {
         None
     } else {
-        world.head_of_queue()
+        head
     };
     assert_eq!(
         next.map(|dispatch| dispatch.claim.0),
         expected,
-        "check 4: the claim was not dispatched again at once after main_moved"
+        "check 4: main_moved did not hold the claim back until its backoff is over"
     );
+    if head == Some(claim) && !world.slot_due() {
+        let again = world.core.clone().begin_merge(due);
+        assert_eq!(
+            again.map(|dispatch| dispatch.claim.0),
+            Some(claim),
+            "check 4: the claim was not dispatched again when its backoff was over"
+        );
+    }
 }
 
 /// An infrastructure failure of a call that can have changed main (`doubt`: a `Land`) leaves the
@@ -1961,7 +1956,7 @@ fn reconcile_landed(world: &mut World) -> Vec<Effect> {
     world.model.inflight = None;
     assert!(!world.core.has_merge_in_flight());
     world.model.doubt.remove(&flight.claim);
-    expect_class(world, flight.claim, (Class::Landed, false), &effects, None);
+    expect_class(world, flight.claim, (Class::Landed, false), &effects);
     effects
 }
 

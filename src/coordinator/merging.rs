@@ -64,8 +64,8 @@ pub use doubt::{NoLandInDoubt, Reconciliation};
 use doubt::{is_fenced, mark_doubt, Pace, MAX_KEPT_LANDS};
 
 use crate::merge::{
-    infra_backoff_ms, MergeOutcome, MergeRecord, ReviewDecision, ReviewRecord, Verdict,
-    MAX_INFRA_RETRIES, MAX_MAIN_MOVED, MERGE_WATCHDOG_MS,
+    infra_backoff_ms, move_backoff_ms, MergeOutcome, MergeRecord, ReviewDecision, ReviewRecord,
+    Verdict, MAX_INFRA_RETRIES, MAX_MAIN_MOVED, MERGE_WATCHDOG_MS,
 };
 use crate::protocol::{
     AgentId, ClaimId, CommitId, ErrorCode, EventKind, ReleaseReason, RequestId, Scope, ScopeClaim,
@@ -919,9 +919,10 @@ impl Coordinator {
         ]
     }
 
-    /// Main moved under the merge. Dispatch the same claim again. This answer is counted per
-    /// submission, whatever came between; the `MAX_MAIN_MOVED`th rejects the claim, so there are
-    /// at most `MAX_MAIN_MOVED - 1` re-dispatches.
+    /// Main moved under the merge. Dispatch the same claim again, after `move_backoff_ms` (the
+    /// queue keeps submission order, so the claims behind it wait too: 80 seconds at most). This
+    /// answer is counted per submission, whatever came between; the `MAX_MAIN_MOVED`th rejects the
+    /// claim, so there are at most `MAX_MAIN_MOVED - 1` re-dispatches.
     fn retry_after_move(&mut self, claim: ClaimId, held: ActiveClaim, now_ms: u64) -> Vec<Effect> {
         let Some(mut work) = held.work.clone() else {
             return Vec::new();
@@ -934,6 +935,7 @@ impl Coordinator {
             );
             return self.reject_work(claim, held, Rejection::plain(reason), now_ms);
         }
+        work.retry_at_ms = Some(now_ms.saturating_add(move_backoff_ms(work.moved)));
         self.keep_work(claim, held, work);
         Vec::new()
     }
@@ -1821,18 +1823,20 @@ mod tests {
         let mut c = core();
         let (claim, _) = dispatched(&mut c, "a", "src/a.rs");
         let moved = MergeOutcome::MainMoved {};
+        let mut now = NOW;
         for attempt in 2..=crate::merge::MAX_MAIN_MOVED {
-            let effects = c.settle_merge(c.merge_flight_id(claim), &moved, NOW);
+            let effects = c.settle_merge(c.merge_flight_id(claim), &moved, now);
             assert!(effects.is_empty(), "{effects:?}");
-            let again = c.begin_merge(NOW).expect("redispatched at once");
+            now += crate::merge::move_backoff_ms(attempt - 1);
+            let again = c.begin_merge(now).expect("redispatched after the backoff");
             assert_eq!((again.claim, again.attempt), (claim, attempt));
         }
-        let effects = c.settle_merge(c.merge_flight_id(claim), &moved, NOW);
+        let effects = c.settle_merge(c.merge_flight_id(claim), &moved, now);
         let [ServerMsg::SubmitRejected { reason, .. }] = &notices(&effects, "a")[..] else {
             panic!("expected SubmitRejected after the bound, got {effects:?}");
         };
         assert!(reason.contains("not a code failure"), "{reason}");
-        assert_eq!(c.begin_merge(NOW), None);
+        assert_eq!(c.begin_merge(now), None);
     }
 
     #[test]
