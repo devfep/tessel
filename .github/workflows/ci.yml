@@ -201,10 +201,11 @@ jobs:
         run: pnpm test
 
   # Measured on 6e65bd31 (112 mutants, 4 shards of 28): 14 to 28 minutes a shard for the same
-  # count, about 55 s of wall time a mutant on the slow one, so a shard of 28 hit the 30-minute
-  # limit. Eight shards put 14 mutants in each (about 19 minutes at that rate) and the 45-minute
-  # limit holds about 43 a shard, so a run of 340 mutants fits. Cargo-mutants already sets each
-  # mutant's test timeout.
+  # count. The runner explains about 1.45x (the same baseline run took 115 s on the slow shard,
+  # 79 s on the fast ones); the rest is the mix, since without `--sharding` cargo-mutants hands each
+  # shard a contiguous slice and the slow mutants sat together. Round-robin spreads them. Eight
+  # shards put 14 mutants in each (about 55 s of wall time a mutant on the slow runner, about
+  # 19 minutes), and the 45-minute limit holds about 43 a shard, so a run of 340 mutants fits.
   mutants:
     name: Slow lane, mutants shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
@@ -242,7 +243,7 @@ jobs:
           code=0
           cargo mutants --in-diff "$RUNNER_TEMP/pr.diff" \
             --package tessel-coordinator --package tessel-lander \
-            --test-tool nextest --jobs 2 --shard "$SHARD" || code=$?
+            --test-tool nextest --jobs 2 --sharding round-robin --shard "$SHARD" || code=$?
           case "$code" in
             0) ;;
             3) if [ -s mutants.out/missed.txt ]; then
