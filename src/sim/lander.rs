@@ -1496,7 +1496,7 @@ mod tests {
         assert_eq!(conflicts + empty + copies, 200);
         assert_eq!(
             (conflicts, empty, copies),
-            (0, 0, 0),
+            (29, 40, 131),
             "the draws of this seed"
         );
         assert!(
