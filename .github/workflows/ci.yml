@@ -200,14 +200,19 @@ jobs:
       - name: Test
         run: pnpm test
 
+  # Measured on 6e65bd31 (112 mutants, 4 shards of 28): 14 to 28 minutes a shard for the same
+  # count, about 55 s of wall time a mutant on the slow one, so a shard of 28 hit the 30-minute
+  # limit. Eight shards put 14 mutants in each (about 19 minutes at that rate) and the 45-minute
+  # limit holds about 43 a shard, so a run of 340 mutants fits. Cargo-mutants already sets each
+  # mutant's test timeout.
   mutants:
     name: Slow lane, mutants shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: ["0/4", "1/4", "2/4", "3/4"]
+        shard: ["0/8", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
