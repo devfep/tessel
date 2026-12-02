@@ -878,8 +878,9 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); then SIM-PREPARE-MAIN-MOVED
-(lane B, building); LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in
+**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); then
+SIM-MOVE-BACKOFF-DISPATCH-CHECK (lane B), SIM-DRAIN-CAP-CHECK and SIM-MAIN-MOVED-IN-DOUBT;
+LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in
 every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which brings
 LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the deployed
 build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS
@@ -2646,11 +2647,38 @@ Lane B:
   read-back asks ancestry (only exit 1 is "not on main" since `51859c3`); and the "fetch main" and
   "check ancestry" labels of its errors can be swapped without a test failing. Done: the doc says
   what the code does, and a test pins each label.
-- [ ] **SIM-PREPARE-MAIN-MOVED** — S, `src/sim`; from LAND-MAINMOVED-UNREACHABLE's votes (voters 1
-  and 2, a nit). The simulated lander never answers a `Prepare` with `MainMoved`, so the contention
-  path at `Prepare` is covered by host tests only. Make the sim lander answer it when main moved
-  between the pin and the clone. Done: a sweep reaches it, and mapping it back to infrastructure by
-  hand fails a checker or a counted outcome.
+- [x] **SIM-PREPARE-MAIN-MOVED** (`7112833`..`a42f4e2`, landed by the server 2 December, held for
+  signatures only and approved on the review; Opus REVIEW-1 "No" on `a380932` (the report's
+  "before 0" was false: the other seeds already reached backoffs), re-check 1 "Yes" on `9b6d9cd`,
+  re-check 2 "Yes" on `05d7122`; `~/tessel-orch-notes/2026-12-02/lane-b/sim-prepare-main-moved/`;
+  as built: in contention seeds (`seed % 12 == 3`, 25 of 300) an outside push moves main and the sim
+  lander answers a fork's `Prepare` with `MainMoved` in a drawn streak of up to six, so some reach
+  `MAX_MAIN_MOVED`; `src/sim/moved.rs` counts it. Over 300 seeds the contention seeds give 122
+  `MainMoved` answers, 7 contention rejections, 100 backoffs and 11 infrastructure rejections; the
+  other 275 seeds are byte-identical to before and already gave 89 backoffs and 51 infrastructure
+  rejections. Mapping the answer to `Unknown` by hand takes contention rejections from 7 to 0 and
+  fails no checker, since both outcomes are legal; rows SIM-MOVE-BACKOFF-DISPATCH-CHECK,
+  SIM-MAIN-MOVED-IN-DOUBT and SIM-DRAIN-CAP-CHECK follow) — S, `src/sim`; from
+  LAND-MAINMOVED-UNREACHABLE's votes (voters 1 and 2, a nit). The simulated lander never answers a
+  `Prepare` with `MainMoved`, so the contention path at `Prepare` is covered by host tests only.
+  Make the sim lander answer it when main moved between the pin and the clone. Done: a sweep reaches
+  it, and mapping it back to infrastructure by hand fails a checker or a counted outcome.
+- [ ] **SIM-MOVE-BACKOFF-DISPATCH-CHECK** — S, `src/sim`; from SIM-PREPARE-MAIN-MOVED's review (2
+  December, a nit). Since `e8ed9c0` a claim whose main moved backs off (2, 6, 18, then 54 s) and the
+  claims behind it wait, but no checker sees that: the sim's "claim pairs alive in a backoff"
+  counter shows two claims alive together, not one kept from dispatch. Add a checker that no other
+  claim's `Prepare` is dispatched while a move backoff is pending. Done: the sweep runs it clean,
+  and dispatching the next claim during a backoff by hand fails it on a recorded seed.
+- [ ] **SIM-MAIN-MOVED-IN-DOUBT** — S, `src/sim`; from SIM-PREPARE-MAIN-MOVED's review (2 December,
+  a gap). The contention seeds exclude the doubt seeds, so the sim never answers `MainMoved` while a
+  claim is in doubt, which the real lander can; `main_moved_before_land` for a fenced claim, now
+  reachable through `CallAnswer::MainMoved`, is not swept. Done: a sweep reaches it with every
+  checker clean, and a hand mutant at that site fails a checker or a counted outcome.
+- [ ] **SIM-DRAIN-CAP-CHECK** — S, `src/sim`; from SIM-PREPARE-MAIN-MOVED's review (2 December, a
+  nit). A run's drain after its traffic stops at 80 wakes and passes silently: seeds 171 (still
+  landing work) and 279 (a doubt with repeated `Unknown` reconciles) hit the cap, and neither is
+  stuck, but a stuck claim would pass the same way. Done: a drain that ends at its cap with work
+  left fails or is counted and reported, with seeds 171 and 279 explained.
 - [x] **MOVE-NO-BACKOFF** (`7717e94`..`e8ed9c0`, landed by the server 2 December, held for sensitive
   paths and a signature (`Submission`) and approved on the vote; design DESIGN-1, review "Approve
   with changes" (head-of-line accepted, submission order kept, every at-once pin updated);
@@ -2666,8 +2694,9 @@ Lane B:
   REVIEW-1 "Approve with changes" on `a365e43` (the diagnosis: a slow runner about 1.45x and,
   without `--sharding`, contiguous slices), fix pass 1 `6ba3880`, re-check 1 "Approve";
   `~/tessel-orch-notes/2026-12-02/lane-a/ci-mutants-shard-timeout/`; as built: the changed-lines
-  mutants run in eight shards with a 45-minute limit and `--sharding round-robin`; whether the
-  shards even out shows on the first run with a Rust diff of tens of mutants) — S, CI
+  mutants run in eight shards with a 45-minute limit and `--sharding round-robin`; on `a42f4e2`
+  (SIM-PREPARE-MAIN-MOVED, 457 added lines in `src/sim` and 520 in all) the eight shards took 6
+  to 10 minutes each) — S, CI
   (`.github/workflows/ci.yml`, by pull request); found 2 December: main's CI on `6e65bd3`
   (SIM-LAND-DOUBTED-OTHER-HEAD, 757 added lines in `src/sim` and 865 in all) went red when "Slow
   lane, mutants shard 0/4" hit its 30-minute limit (`ci.yml` ~206) and was cancelled, so "mutants on
