@@ -45,11 +45,21 @@ impl KeptSites {
     }
 }
 
+/// What one claim's doubt holds in the stored state.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ClaimDoubt {
+    /// The heads of the earlier `Land`s the doubt keeps.
+    pub heads: Vec<String>,
+    /// The claim's work is in doubt of a `Land` (the stored `in_doubt`): a pair that leaves a
+    /// doubt that goes on was asked about, and one that leaves with the doubt's end was not.
+    pub in_doubt: bool,
+}
+
 /// Watches a run, step after step.
 #[derive(Debug, Default)]
 pub struct KeptObserver {
-    /// The heads each claim's doubt kept at the last look.
-    kept: BTreeMap<String, Vec<String>>,
+    /// What each claim's doubt held at the last look.
+    kept: BTreeMap<String, ClaimDoubt>,
     /// Every head any doubt has kept.
     ever_kept: BTreeSet<String>,
     landed: BTreeSet<String>,
@@ -70,10 +80,16 @@ impl KeptObserver {
         if sim.crashes() == self.crashes_seen {
             self.compare(&now);
         } else {
-            self.ever_kept.extend(now.values().flatten().cloned());
+            self.ever_kept
+                .extend(now.values().flat_map(|doubt| doubt.heads.iter().cloned()));
             self.crashes_seen = sim.crashes();
         }
-        self.look_at_calls(sim, &now);
+        let requests: Vec<&Request> = sim.dispatches()[self.dispatches_seen..]
+            .iter()
+            .map(|dispatch| &dispatch.request)
+            .collect();
+        self.count_calls(&requests, &now);
+        self.dispatches_seen = sim.dispatches().len();
         for landing in sim.lander().history() {
             if self.ever_kept.contains(&landing.head) && self.landed.insert(landing.head.clone()) {
                 self.sites.kept_head_landed += 1;
@@ -82,20 +98,21 @@ impl KeptObserver {
         self.kept = now;
     }
 
-    fn compare(&mut self, now: &BTreeMap<String, Vec<String>>) {
-        for (claim, heads) in now {
-            let before = self.kept.get(claim).map_or(0, Vec::len);
-            self.sites.pair_kept += heads.len().saturating_sub(before) as u64;
-            self.sites.pair_dropped += before.saturating_sub(heads.len()) as u64;
-            self.ever_kept.extend(heads.iter().cloned());
-            self.sites.most_kept_at_once = self.sites.most_kept_at_once.max(heads.len() as u64);
+    fn compare(&mut self, now: &BTreeMap<String, ClaimDoubt>) {
+        for (claim, doubt) in now {
+            let before = self.kept.get(claim).map_or(0, |was| was.heads.len());
+            self.sites.pair_kept += doubt.heads.len().saturating_sub(before) as u64;
+            self.sites.pair_dropped += before.saturating_sub(doubt.heads.len()) as u64;
+            self.ever_kept.extend(doubt.heads.iter().cloned());
+            self.sites.most_kept_at_once =
+                self.sites.most_kept_at_once.max(doubt.heads.len() as u64);
         }
     }
 
-    fn look_at_calls(&mut self, sim: &Sim, now: &BTreeMap<String, Vec<String>>) {
-        let at_cap = now.values().any(|heads| heads.len() >= KEPT_CAP);
-        for dispatch in &sim.dispatches()[self.dispatches_seen..] {
-            match &dispatch.request {
+    fn count_calls(&mut self, requests: &[&Request], now: &BTreeMap<String, ClaimDoubt>) {
+        let at_cap = now.values().any(|doubt| doubt.heads.len() >= KEPT_CAP);
+        for request in requests {
+            match request {
                 Request::Land { head, .. } if self.ever_kept.contains(&head.0) => {
                     self.sites.kept_head_sent_to_land += 1;
                 }
@@ -108,12 +125,11 @@ impl KeptObserver {
                 | Request::Reconcile { .. } => {}
             }
         }
-        self.dispatches_seen = sim.dispatches().len();
     }
 }
 
-/// The heads of the earlier `Land`s each claim's doubt holds, from the stored state, by claim.
-fn kept_heads(sim: &Sim) -> BTreeMap<String, Vec<String>> {
+/// What each claim's doubt holds, from the stored state, by claim.
+fn kept_heads(sim: &Sim) -> BTreeMap<String, ClaimDoubt> {
     let mut found = BTreeMap::new();
     let Some(text) = sim.store().entries().get(STATE_KEY) else {
         return found;
@@ -134,7 +150,75 @@ fn kept_heads(sim: &Sim) -> BTreeMap<String, Vec<String>> {
             .flatten()
             .filter_map(|pair| pair[1].as_str().map(str::to_owned))
             .collect();
-        found.insert(claim.clone(), heads);
+        let in_doubt = held["work"]["in_doubt"].as_bool().unwrap_or(false);
+        found.insert(claim.clone(), ClaimDoubt { heads, in_doubt });
     }
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::{AgentId, ClaimId, CommitId};
+
+    fn doubt(heads: &[&str], in_doubt: bool) -> BTreeMap<String, ClaimDoubt> {
+        let heads = heads.iter().map(|head| (*head).to_string()).collect();
+        BTreeMap::from([("1".to_string(), ClaimDoubt { heads, in_doubt })])
+    }
+
+    fn land(head: &str) -> Request {
+        Request::Land {
+            base: CommitId("b".into()),
+            head: CommitId(head.into()),
+        }
+    }
+
+    fn prepare() -> Request {
+        Request::Prepare {
+            claim: ClaimId(1),
+            agent: AgentId("a".into()),
+            fork_commit: CommitId("f".into()),
+            scopes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_pair_is_dropped_only_while_the_doubt_goes_on() {
+        let mut seen = KeptObserver::default();
+        seen.compare(&doubt(&["a", "b"], true));
+        seen.kept = doubt(&["a", "b"], true);
+        seen.compare(&doubt(&["a"], true));
+        assert_eq!(seen.sites().pair_dropped, 1, "asked about, and not on main");
+        seen.kept = doubt(&["a"], true);
+        seen.compare(&doubt(&[], false));
+        assert_eq!(
+            seen.sites().pair_dropped,
+            1,
+            "the end of the doubt clears them unasked"
+        );
+    }
+
+    #[test]
+    fn a_kept_head_sent_to_land_again_is_the_same_event() {
+        let mut seen = KeptObserver::default();
+        seen.compare(&doubt(&["a"], true));
+        let requests = [land("a"), land("a"), land("c")];
+        let requests: Vec<&Request> = requests.iter().collect();
+        seen.count_calls(&requests, &doubt(&["a"], true));
+        assert_eq!(seen.sites().kept_head_sent_to_land, 1);
+    }
+
+    #[test]
+    fn prepares_at_the_cap_are_one_event_until_the_claim_leaves_the_cap() {
+        let mut seen = KeptObserver::default();
+        let at_cap = doubt(&["a", "b", "c", "d"], true);
+        let requests = [prepare(), prepare()];
+        let requests: Vec<&Request> = requests.iter().collect();
+        seen.count_calls(&requests, &at_cap);
+        seen.count_calls(&requests, &at_cap);
+        assert_eq!(seen.sites().prepare_at_cap, 1);
+        seen.count_calls(&requests, &doubt(&["a"], true));
+        seen.count_calls(&requests, &at_cap);
+        assert_eq!(seen.sites().prepare_at_cap, 2, "a second time at the cap");
+    }
 }
