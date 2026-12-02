@@ -879,14 +879,14 @@ commits use his GitHub noreply address.
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
 **Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); SIM-LAND-DOUBTED-OTHER-HEAD
-(lane B, fix pass after its review), then LANDER-READBACK-FETCH-FAILURE, SIM-PREPARE-MAIN-MOVED and
-MOVE-NO-BACKOFF; LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in every
-brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which brings
-LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the deployed
-build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS
-and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done
-check). Felix's Homebrew postgres trusts local connections on a world-writable socket; he closes it
-before the accounts move.
+(lane B, fix pass after its review), then MOVE-NO-BACKOFF (lane A), SIM-PREPARE-MAIN-MOVED,
+SIM-COPY-DRAW-PER-TRIPLE and LANDER-MERGE-DOC-ANCESTRY; LANE-GATE-MUTANTS' other half (the
+orchestrator cites `BRIEF-MUTANTS.md` in every brief and vote question); TESSEL-ON-PATH with the
+dogfood upgrade (which brings LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the
+doubted-head fixes to the deployed build); CLAIM-LEASE-LAPSE's code on Felix's decision; the
+dogfood.md steps of SUDO-GATE-FOLLOWUPS and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then
+P1-ONE-BATCH (it flips R20, an M5 done check). Felix's Homebrew postgres trusts local connections on
+a world-writable socket; he closes it before the accounts move.
 LANDER-ADMIN-POLICY-DEAD waits for M6.
 **Decided by Felix (25 October), OWN-USERS-DESIGN:** the note as written
 (`docs/proposals/own-users.md`).
@@ -2603,13 +2603,31 @@ Lane B:
   (say so where they are documented and in the rows that call them live) or `MainMoved` is carried
   through `CallAnswer` (an additive field or variant, rule 1). Done: the decision, and the docs or
   the change with a test through `tessel-server`.
-- [ ] **LANDER-READBACK-FETCH-FAILURE** — S, `tessel-lander` (sensitive: a vote); from
-  LAND-MAINMOVED-UNREACHABLE's design review (2 December). `head_is_on_main` returns `Ok(false)`
-  when its fetch fails (`tessel-lander/src/merge.rs` ~582-584), so after a push that landed H, a
-  later outside push and a failed read-back fetch, the lander answers `MainMoved` with H on main.
-  Harmless only because `tessel-server`'s `land_answer` maps a `Land` `MainMoved` to `Unknown`, a
-  doubt and a reconcile. Make the failed fetch an error, not "not on main". Done: a test with a
-  fetch that fails after the push; then a `Land` `MainMoved` could be carried too.
+- [x] **LANDER-READBACK-FETCH-FAILURE** (`8b4c342`..`47d5d3b`, landed by the server 2 December, held
+  and approved on the vote; merge-path vote on `8dbbb73`: voter 1 "Yes" (real git 2.56 and 2.50
+  reproduced the old answer), voters 2 and 3 "Yes with should-fixes" (two comments it made untrue);
+  fix pass 1 `cd3e6bc` (comments only); re-check 1: voters 2 and 3 "Yes", voter 1 not re-asked;
+  `~/tessel-orch-notes/2026-12-02/vote-lander-readback/`; as built: after a push, a read-back fetch
+  that fails, or an ancestry question that exits other than 0 or 1, is an error the server answers
+  `Unknown`; only exit 1 means not on main; a `Land` still maps `MainMoved` to `Unknown`) — S,
+  `tessel-lander` (sensitive: a vote); from LAND-MAINMOVED-UNREACHABLE's design review (2 December).
+  `head_is_on_main` returns `Ok(false)` when its fetch fails (`tessel-lander/src/merge.rs`
+  ~582-584), so after a push that landed H, a later outside push and a failed read-back fetch, the
+  lander answers `MainMoved` with H on main. Harmless only because `tessel-server`'s `land_answer`
+  maps a `Land` `MainMoved` to `Unknown`, a doubt and a reconcile. Make the failed fetch an error,
+  not "not on main". Done: a test with a fetch that fails after the push; then a `Land` `MainMoved`
+  could be carried too.
+- [ ] **SIM-COPY-DRAW-PER-TRIPLE** — S, `src/sim`; from SIM-LAND-DOUBTED-OTHER-HEAD's review
+  re-check (2 December, a nit). The simulated lander draws conflict, empty or copy again at each
+  `Prepare` of landed work under a changed git, where real git gives one answer per fork, git and
+  main; the 300-seed sweep reaches 1 conflict and 2 empty copies. Draw it once per triple. Done: a
+  test that a second `Prepare` of the same triple gets the same answer.
+- [ ] **LANDER-MERGE-DOC-ANCESTRY** — S, `tessel-lander` (sensitive: a vote), docs and a test; from
+  LANDER-READBACK-FETCH-FAILURE's re-check (VOTE-2, nits). The module doc of
+  `tessel-lander/src/merge.rs` (~21-24) says "landing by ancestry is a later task", but the
+  read-back asks ancestry (only exit 1 is "not on main" since `51859c3`); and the "fetch main" and
+  "check ancestry" labels of its errors can be swapped without a test failing. Done: the doc says
+  what the code does, and a test pins each label.
 - [ ] **SIM-PREPARE-MAIN-MOVED** — S, `src/sim`; from LAND-MAINMOVED-UNREACHABLE's votes (voters 1
   and 2, a nit). The simulated lander never answers a `Prepare` with `MainMoved`, so the contention
   path at `Prepare` is covered by host tests only. Make the sim lander answer it when main moved
