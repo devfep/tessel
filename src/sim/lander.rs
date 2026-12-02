@@ -1362,9 +1362,12 @@ mod tests {
 
         lander.chaos.as_mut().expect("chaos").generation += 1;
         let (main, copy) = (3..60)
-            .find_map(|id| match lander.execute(&call(id, prepare("fork"))) {
-                CallAnswer::Prepared { base, head } if base != head => Some((base, head)),
-                _ => None,
+            .find_map(|id| {
+                let answer = lander.execute(&call(id, prepare("fork")));
+                let CallAnswer::Prepared { base, head } = answer else {
+                    return None;
+                };
+                (base != head).then_some((base, head))
             })
             .expect("some Prepare of another git copies the work");
         assert_ne!(main, copy, "another git copies the work again");
@@ -1447,7 +1450,16 @@ mod tests {
                 } => conflicts += 1,
                 CallAnswer::Prepared { base, head } if base == head => empty += 1,
                 CallAnswer::Prepared { .. } => copies += 1,
-                other => unreachable!("a prepare of landed work answered {other:?}"),
+                CallAnswer::Refused { .. }
+                | CallAnswer::Tested
+                | CallAnswer::Landed { .. }
+                | CallAnswer::Trialled { .. }
+                | CallAnswer::Head { .. }
+                | CallAnswer::Reconciled { .. }
+                | CallAnswer::CandidateMissing
+                | CallAnswer::Unknown => {
+                    unreachable!("a prepare of landed work is not so answered")
+                }
             }
         }
         assert_eq!(conflicts + empty + copies, 200);
