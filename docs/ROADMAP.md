@@ -878,10 +878,9 @@ commits use his GitHub noreply address.
 **Blocked:** CLI-GITHOOK-FIRST-COMMIT, not reproduced (see its entry).
 SWARM-AGENT-CHECKS-UNDER-LOAD waits for its next failure's note. P1-FAKE-HELLO-LOST: the test
 cannot see the flake (see its entry).
-**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); then SIM-COPY-DRAW-PER-TRIPLE
-(lane B, in review), LANDER-MERGE-DOC-ANCESTRY (lane A), SIM-PREPARE-MAIN-MOVED and
-CI-MUTANTS-SHARD-TIMEOUT; LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md`
-in every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which brings
+**Next:** the next scheduled Nightly (NIGHTLY-MISSED-1128's check); then SIM-PREPARE-MAIN-MOVED
+(lane B, building); LANE-GATE-MUTANTS' other half (the orchestrator cites `BRIEF-MUTANTS.md` in
+every brief and vote question); TESSEL-ON-PATH with the dogfood upgrade (which brings
 LANDER-WORKFLOW-SCOPE, `tessel intent`, the git floor and the doubted-head fixes to the deployed
 build); CLAIM-LEASE-LAPSE's code on Felix's decision; the dogfood.md steps of SUDO-GATE-FOLLOWUPS
 and RESOLVE-RUNBOOK-NITS once claim 153 is decided; then P1-ONE-BATCH (it flips R20, an M5 done
@@ -2627,13 +2626,22 @@ Lane B:
   maps a `Land` `MainMoved` to `Unknown`, a doubt and a reconcile. Make the failed fetch an error,
   not "not on main". Done: a test with a fetch that fails after the push; then a `Land` `MainMoved`
   could be carried too.
-- [ ] **SIM-COPY-DRAW-PER-TRIPLE** — S, `src/sim`; from SIM-LAND-DOUBTED-OTHER-HEAD's review
-  re-check (2 December, a nit). The simulated lander draws conflict, empty or copy again at each
-  `Prepare` of landed work under a changed git, where real git gives one answer per fork, git and
-  main; the 300-seed sweep reaches 1 conflict and 2 empty copies. Draw it once per triple. Done: a
-  test that a second `Prepare` of the same triple gets the same answer.
-- [ ] **LANDER-MERGE-DOC-ANCESTRY** — S, `tessel-lander` (sensitive: a vote), docs and a test; from
-  LANDER-READBACK-FETCH-FAILURE's re-check (VOTE-2, nits). The module doc of
+- [x] **SIM-COPY-DRAW-PER-TRIPLE** (`752b545`..`0fe248c`, landed by the server 2 December, held for
+  signatures only and approved on the review; Opus REVIEW-1 "Yes" on `930ec64`, then rebased with
+  all four commits `=`; `~/tessel-orch-notes/2026-12-02/lane-b/sim-copy-draw-per-triple/`; as built:
+  a copy of landed work under a changed git keeps its first outcome per fork, git generation and
+  main; all 300 seeds are byte-identical to before, because no seed prepares one triple twice, so
+  the unit tests are the proof) — S, `src/sim`; from SIM-LAND-DOUBTED-OTHER-HEAD's review re-check
+  (2 December, a nit). The simulated lander draws conflict, empty or copy again at each `Prepare` of
+  landed work under a changed git, where real git gives one answer per fork, git and main; the
+  300-seed sweep reaches 1 conflict and 2 empty copies. Draw it once per triple. Done: a test that a
+  second `Prepare` of the same triple gets the same answer.
+- [x] **LANDER-MERGE-DOC-ANCESTRY** (`7dca67e`, landed by the server 2 December, held for
+  `tessel-lander` and approved on the vote; vote on `42767ac`: voters 1, 2 and 3 "Yes";
+  `~/tessel-orch-notes/2026-12-02/vote-lander-doc/`; as built: step 7 of
+  `tessel-lander/src/merge.rs`'s module doc says how the read-back decides, and a test pins the
+  "fetch main" and "check ancestry" labels) — S, `tessel-lander` (sensitive: a vote), docs and a
+  test; from LANDER-READBACK-FETCH-FAILURE's re-check (VOTE-2, nits). The module doc of
   `tessel-lander/src/merge.rs` (~21-24) says "landing by ancestry is a later task", but the
   read-back asks ancestry (only exit 1 is "not on main" since `51859c3`); and the "fetch main" and
   "check ancestry" labels of its errors can be swapped without a test failing. Done: the doc says
@@ -2654,13 +2662,19 @@ Lane B:
   `retry_after_move` sets no `retry_at`, so five fast pushes to main reject a submission in seconds
   as contention. The runbook's rule against merging pull requests during a landing covers it today.
   Decide whether a move backs off like an infrastructure retry; a test either way.
-- [ ] **CI-MUTANTS-SHARD-TIMEOUT** — S, CI (`.github/workflows/ci.yml`, by pull request); found 2
-  December: main's CI on `6e65bd3` (SIM-LAND-DOUBTED-OTHER-HEAD, 757 added lines in `src/sim` and
-  865 in all) went red when "Slow lane, mutants shard 0/4" hit its 30-minute limit (`ci.yml` ~206)
-  and was cancelled, so "mutants on changed lines" failed with no result; every test job passed, and
-  the rerun of shard 0 passed in 28 minutes 47 seconds. A large `src/sim` diff overruns one shard.
-  Decide between more shards, a longer limit for the mutants shards, and a per-mutant time cap.
-  Done: a diff of that size passes within the limit with room to spare.
+- [x] **CI-MUTANTS-SHARD-TIMEOUT** (`2fcb8aa`, merged by pull request #161 on 2 December; Opus
+  REVIEW-1 "Approve with changes" on `a365e43` (the diagnosis: a slow runner about 1.45x and,
+  without `--sharding`, contiguous slices), fix pass 1 `6ba3880`, re-check 1 "Approve";
+  `~/tessel-orch-notes/2026-12-02/lane-a/ci-mutants-shard-timeout/`; as built: the changed-lines
+  mutants run in eight shards with a 45-minute limit and `--sharding round-robin`; whether the
+  shards even out shows on the first run with a Rust diff of tens of mutants) — S, CI
+  (`.github/workflows/ci.yml`, by pull request); found 2 December: main's CI on `6e65bd3`
+  (SIM-LAND-DOUBTED-OTHER-HEAD, 757 added lines in `src/sim` and 865 in all) went red when "Slow
+  lane, mutants shard 0/4" hit its 30-minute limit (`ci.yml` ~206) and was cancelled, so "mutants on
+  changed lines" failed with no result; every test job passed, and the rerun of shard 0 passed in 28
+  minutes 47 seconds. A large `src/sim` diff overruns one shard. Decide between more shards, a
+  longer limit for the mutants shards, and a per-mutant time cap. Done: a diff of that size passes
+  within the limit with room to spare.
 - [x] **NOTE-FIELDS-ONE-LINE** (`35790d5`..`982f0ab`, landed by the server 29 November; Opus
   REVIEW-1 "Yes"; `~/tessel-orch-notes/2026-11-29/lane-b/note-fields-one-line/`; as built: each
   `--assume`, `--rejected` and `--evidence` entry is cut to 500 characters, marked `...[cut]` when
