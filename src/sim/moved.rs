@@ -21,9 +21,10 @@ pub struct MovedSites {
     pub rejected_as_infrastructure: u64,
     /// Backoffs a move started: a claim's stored `moved` rising.
     pub backoffs_started: u64,
-    /// Pairs of claims in which one waited, not yet moved, behind another that was backing off: each
-    /// pair counts once.
-    pub held_behind_a_move: u64,
+    /// Pairs of claims that were both alive while one backed off and the other was a submitted claim
+    /// no move had touched: each pair counts once. It does not show that the other claim waited
+    /// undispatched (review holds and other backoffs are in it too).
+    pub pairs_alive_in_a_backoff: u64,
 }
 
 impl MovedSites {
@@ -33,7 +34,7 @@ impl MovedSites {
         self.rejected_as_contention += other.rejected_as_contention;
         self.rejected_as_infrastructure += other.rejected_as_infrastructure;
         self.backoffs_started += other.backoffs_started;
-        self.held_behind_a_move += other.held_behind_a_move;
+        self.pairs_alive_in_a_backoff += other.pairs_alive_in_a_backoff;
     }
 }
 
@@ -106,6 +107,8 @@ impl MovedObserver {
     }
 
     fn count_state(&mut self, claims: &BTreeMap<String, ClaimMove>, now_ms: u64) {
+        // A claim that is gone (rejected, merged) is forgotten: a resubmission counts its own moves.
+        self.moved.retain(|claim, _| claims.contains_key(claim));
         for (claim, held) in claims {
             let before = self.moved.get(claim).copied().unwrap_or(0);
             self.sites.backoffs_started += held.moved.saturating_sub(before);
@@ -117,7 +120,7 @@ impl MovedObserver {
         for (waiting, _) in claims.iter().filter(|(_, held)| held.waits_unmoved()) {
             for (behind, _) in backing_off.clone() {
                 if self.held.insert((behind.clone(), waiting.clone())) {
-                    self.sites.held_behind_a_move += 1;
+                    self.sites.pairs_alive_in_a_backoff += 1;
                 }
             }
         }
@@ -180,7 +183,7 @@ mod tests {
             rejected_as_contention: 2,
             rejected_as_infrastructure: 3,
             backoffs_started: 4,
-            held_behind_a_move: 5,
+            pairs_alive_in_a_backoff: 5,
         };
         let mut total = one;
         total.add(&one);
@@ -191,7 +194,7 @@ mod tests {
                 rejected_as_contention: 4,
                 rejected_as_infrastructure: 6,
                 backoffs_started: 8,
-                held_behind_a_move: 10,
+                pairs_alive_in_a_backoff: 10,
             }
         );
     }
@@ -245,7 +248,7 @@ mod tests {
         seen.count_state(&step(1), 5);
         assert_eq!(seen.sites().backoffs_started, 1, "one rise");
         assert_eq!(
-            seen.sites().held_behind_a_move,
+            seen.sites().pairs_alive_in_a_backoff,
             1,
             "claim 2 behind claim 1, once"
         );
@@ -253,7 +256,7 @@ mod tests {
         assert_eq!(seen.sites().backoffs_started, 3, "two more rises");
         seen.count_state(&step(3), 200);
         assert_eq!(
-            seen.sites().held_behind_a_move,
+            seen.sites().pairs_alive_in_a_backoff,
             1,
             "nothing backs off after its time"
         );

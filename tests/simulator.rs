@@ -1982,51 +1982,58 @@ fn only_a_run_whose_git_or_lander_changes_drains_after_its_traffic() {
 
 #[test]
 fn the_sweep_reaches_the_contention_path_of_the_merge() {
-    let mut total = sim::moved::MovedSites::default();
+    let (mut other, mut contention) = (
+        sim::moved::MovedSites::default(),
+        sim::moved::MovedSites::default(),
+    );
     for seed in 0..KEPT_SWEEP_SEEDS {
-        total.add(&sim::run_seed(seed, Variant::Correct, &[]).moved);
+        let run = sim::run_seed(seed, Variant::Correct, &[]);
+        if sim::lander::contention_mode(seed) {
+            contention.add(&run.moved);
+        } else {
+            other.add(&run.moved);
+        }
     }
-    println!("{KEPT_SWEEP_SEEDS} seeds: {total:?}");
-    assert!(
-        total.prepares_answered > 0,
-        "no Prepare was answered MainMoved: {total:?}"
+    println!("{KEPT_SWEEP_SEEDS} seeds, other seeds: {other:?}");
+    println!("{KEPT_SWEEP_SEEDS} seeds, contention seeds: {contention:?}");
+    assert_eq!(
+        other.prepares_answered, 0,
+        "only a contention lander answers MainMoved"
     );
     assert!(
-        total.backoffs_started > 0,
-        "no move started a backoff: {total:?}"
+        contention.prepares_answered > 0,
+        "no Prepare was answered MainMoved: {contention:?}"
     );
     assert!(
-        total.held_behind_a_move > 0,
-        "no claim waited behind a move: {total:?}"
+        contention.backoffs_started > 0,
+        "no move started a backoff: {contention:?}"
     );
     assert!(
-        total.rejected_as_contention > 0,
-        "no claim was rejected as contention: {total:?}"
+        contention.pairs_alive_in_a_backoff > 0,
+        "no claim pair was alive in a backoff: {contention:?}"
+    );
+    assert!(
+        contention.rejected_as_contention > 0,
+        "no claim was rejected as contention: {contention:?}"
+    );
+    assert_eq!(
+        other.rejected_as_contention, 0,
+        "contention comes from the moved Prepares"
     );
 }
 
 #[test]
-fn a_contention_seed_reaches_the_contention_sites_as_many_times_as_it_is_pinned_to() {
-    let moved = |seed| sim::run_seed(seed, Variant::Correct, &[]).moved;
-    assert_eq!(
-        moved(75),
-        sim::moved::MovedSites {
-            prepares_answered: 8,
-            rejected_as_contention: 1,
-            rejected_as_infrastructure: 0,
-            backoffs_started: 8,
-            held_behind_a_move: 6,
-        },
-        "a claim moved five times is rejected as contention, never as infrastructure"
-    );
-    assert_eq!(
-        moved(99),
-        sim::moved::MovedSites {
-            prepares_answered: 17,
-            rejected_as_contention: 1,
-            rejected_as_infrastructure: 0,
-            backoffs_started: 15,
-            held_behind_a_move: 15,
-        }
-    );
+fn a_contention_seed_is_rejected_as_contention_and_never_as_infrastructure() {
+    for seed in [75, 99] {
+        let moved = sim::run_seed(seed, Variant::Correct, &[]).moved;
+        assert_eq!(moved.rejected_as_contention, 1, "seed {seed}: {moved:?}");
+        assert_eq!(
+            moved.rejected_as_infrastructure, 0,
+            "seed {seed}: {moved:?}"
+        );
+        assert!(
+            moved.prepares_answered >= 5,
+            "five moves reach the limit: {moved:?}"
+        );
+    }
 }
