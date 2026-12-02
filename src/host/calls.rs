@@ -735,6 +735,21 @@ mod tests {
         merge_call(CallId(1), &dispatch, 0).request
     }
 
+    #[test]
+    fn a_main_moved_answer_means_contention_only_to_a_prepare() {
+        assert_eq!(
+            merge_outcome_of(&prepare_request(), &CallAnswer::MainMoved),
+            MergeOutcome::MainMoved {},
+        );
+        for request in [test_request(), land_request()] {
+            assert_eq!(
+                merge_outcome_of(&request, &CallAnswer::MainMoved),
+                MergeOutcome::ServiceUnavailable,
+                "{request:?}: a Land may have pushed, and a Test is no Prepare",
+            );
+        }
+    }
+
     fn test_request() -> Request {
         Request::Test {
             base: commit("b"),
